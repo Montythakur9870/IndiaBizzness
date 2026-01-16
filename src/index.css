@@ -1,0 +1,24 @@
+@import "tailwindcss";
+
+@theme {
+  /* --- Primary Theme (Teal/Blue) --- */
+  --color-primary: #2F3293;       /* Justdial Blue */
+  --color-primary-dark: #484fd6;
+
+  /* --- Accent Theme (Orange) --- */
+  --color-accent: #2F3293;        /* Justdial Orange */
+  --color-accent-hover: #e65100;
+
+  /* --- Text/Secondary --- */
+  --color-text-main: #1e293b;
+  --color-text-light: #64748b;
+}
+body {
+  /* This gradient runs across the whole website background */
+  @apply bg-gradient-to-br from-orange-50 via-white to-blue-50 min-h-screen text-slate-800;
+  font-family: 'Inter', sans-serif;
+}
+
+/* Hide Scrollbar but keep functionality */
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
