@@ -11,7 +11,7 @@ const Footer = () => {
   return (
     <footer className="bg-black text-slate-300 pt-16 pb-8 border-t-4 border-t-[#2F3293] mt-auto relative">
 
-      <div className="fixed right-0 top-1/2 -translate-y-1/2 z-[1000] flex flex-col gap-4">
+      <div className="fixed right-0 top-1/2 -translate-y-1/2 z-[10] flex flex-col gap-4">
         
         {/* Main Post Requirement Button */}
         <div 

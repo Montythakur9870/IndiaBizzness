@@ -7,12 +7,12 @@ import CitySuppliers from './CitySuppliers';
 import FeaturedTabSection, { machineryData, b2bData } from './FeaturedTabSection';
 import Footer from './Footer';
 import CategorySection from './CategorySection'; 
-import CategoryDrawer from './CategoryModel';
-import HeroSection from './HeroSlider';
 import TopDeals from './TopDeals';
 import RankingArrivals from './RankingArrivals';
 import ServiceGrid from './ServiceGrid';
 import { showcaseData } from '../Data/ShowCaseData';
+import FrequentlySearch from './FrequentlySearch';
+import CategoryModel from './CategoryModel';
 
 const Home = () => {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
@@ -20,8 +20,8 @@ const Home = () => {
   return (
     <div className="bg-transparent min-h-screen">
       <CategorySection onOpenDrawer={() => setIsDrawerOpen(true)} />
-      <CategoryDrawer isOpen={isDrawerOpen} onClose={() => setIsDrawerOpen(false)} />
-      <HeroSection onOpenDrawer={() => setIsDrawerOpen(true)} />
+      <CategoryModel isOpen={isDrawerOpen} onClose={() => setIsDrawerOpen(false)} />
+      <FrequentlySearch onOpenDrawer={() => setIsDrawerOpen(true)} />
       <TopDeals />
       <ServiceGrid />
       <RankingArrivals />

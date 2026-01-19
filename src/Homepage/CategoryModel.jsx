@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { X, Search, ChevronRight } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 
-// Demo Data for Main Categories & Subcategories
+// Demo Data (Ensure this matches your real data structure)
 const categoryData = [
   { 
     id: 'tools', 
@@ -57,9 +58,34 @@ const categoryData = [
   { id: 'kids', name: 'Parents, Kids & Toys', icon: 'https://cdn-icons-png.flaticon.com/128/3081/3081329.png', subCategories: [] },
 ];
 
-const CategoryDrawer = ({ isOpen, onClose }) => {
-  // State to track which Main Category is selected
-  const [activeCategory, setActiveCategory] = useState(categoryData[0]);
+
+const CategoryModel = ({ isOpen, onClose }) => {
+  const [activeCategory, setActiveCategory] = useState(categoryData[0] || {});
+  const navigate = useNavigate();
+
+  // Helper function to convert names to URL-friendly slugs
+  // Example: "Tools & Hardware" -> "tools-hardware"
+  const slugify = (text) => text.toLowerCase().replace(/\s+/g, '-').replace(/[^\w-]+/g, '');
+
+  // 1. Handle Subcategory Click -> Go to Product Listing Page
+  const handleSubCategoryClick = (subCatName) => {
+      const mainCatSlug = slugify(activeCategory.name);
+      const subCatSlug = slugify(subCatName);
+      
+      onClose(); // Close the drawer
+      // Navigate to: /category/tools-hardware/hand-tools
+      navigate(`/category/${mainCatSlug}/${subCatSlug}`);
+  };
+
+  // 2. Handle View All Click -> Go to Subcategory Listing Page
+  const handleViewAllClick = (e) => {
+      e.preventDefault();
+      const mainCatSlug = slugify(activeCategory.name);
+      
+      onClose(); // Close the drawer
+      // Navigate to: /category/tools-hardware
+      navigate(`/category/${mainCatSlug}`);
+  };
 
   return (
     <>
@@ -69,21 +95,21 @@ const CategoryDrawer = ({ isOpen, onClose }) => {
         onClick={onClose}
       ></div>
 
-      {/* Drawer Container (Centered or Left Aligned depending on preference, Alibaba is Centered Popup, but Justdial is Left Drawer. Using Left Drawer as per prev request but styled like Alibaba) */}
+      {/* Drawer Body */}
       <div className={`
           fixed top-0 left-0 h-full w-[95%] md:w-[900px] bg-white z-[100] shadow-2xl 
           transform transition-transform duration-300 ease-out flex flex-col
           ${isOpen ? 'translate-x-0' : '-translate-x-full'}
       `}>
         
-        {/* 1. Header (Search & Close) */}
+        {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 shrink-0">
           <div className="flex items-center bg-gray-100 rounded-full px-4 py-2 w-[70%]">
              <Search size={18} className="text-gray-500 mr-2" />
              <input 
-                type="text" 
-                placeholder="Search categories..." 
-                className="bg-transparent outline-none text-sm w-full text-gray-700"
+               type="text" 
+               placeholder="Search categories..." 
+               className="bg-transparent outline-none text-sm w-full text-gray-700"
              />
           </div>
           <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-full text-gray-500 transition">
@@ -91,11 +117,11 @@ const CategoryDrawer = ({ isOpen, onClose }) => {
           </button>
         </div>
 
-        {/* 2. Main Content Area (Two Columns) */}
+        {/* Content */}
         <div className="flex flex-1 overflow-hidden">
           
           {/* === LEFT SIDEBAR (Main Categories) === */}
-          <div className="w-[35%] md:w-[280px] h-full overflow-y-auto border-r border-gray-100 bg-gray-50/50 py-2">
+          <div className="w-[35%] md:w-[280px] h-full overflow-y-auto border-r border-gray-100 bg-gray-50/50 py-2 custom-scrollbar">
             {categoryData.map((cat) => (
               <div 
                 key={cat.id}
@@ -109,44 +135,49 @@ const CategoryDrawer = ({ isOpen, onClose }) => {
                 `}
               >
                 <div className="flex items-center gap-3">
-                  {/* Icon */}
+                  {/* Ensure icon exists before rendering */}
                   <img src={cat.icon} alt="" className="w-5 h-5 object-contain opacity-70" />
-                  <span>{cat.name}</span>
+                  <span className="line-clamp-1">{cat.name}</span>
                 </div>
-                {/* Arrow only shows on active or hover if desired */}
                 {activeCategory.id === cat.id && <ChevronRight size={16} />}
               </div>
             ))}
           </div>
 
           {/* === RIGHT PANEL (Subcategories Grid) === */}
-          <div className="flex-1 h-full overflow-y-auto bg-white p-6 md:p-8">
+          <div className="flex-1 h-full overflow-y-auto bg-white p-6 md:p-8 custom-scrollbar">
             
-            {/* Title of Active Category */}
+            {/* Title & View All Button */}
             <div className="mb-6 flex items-center justify-between">
                <h3 className="text-xl font-bold text-gray-800">{activeCategory.name}</h3>
-               <a href="#" className="text-xs text-blue-600 hover:underline">View all</a>
+               {/* ✅ Click 'View all' -> Redirect to Subcategory Listing */}
+               <button onClick={handleViewAllClick} className="text-xs text-blue-600 hover:underline">View all</button>
             </div>
 
             {/* Grid */}
             {activeCategory.subCategories && activeCategory.subCategories.length > 0 ? (
                <div className="grid grid-cols-3 md:grid-cols-4 gap-y-8 gap-x-4">
-                  {activeCategory.subCategories.map((sub, idx) => (
-                    <div key={idx} className="flex flex-col items-center group cursor-pointer">
-                       {/* Circular Image Container (Alibaba Style) */}
-                       <div className="w-[70px] h-[70px] md:w-[85px] md:h-[85px] rounded-full bg-gray-50 flex items-center justify-center mb-3 transition-transform duration-300 group-hover:scale-105 group-hover:shadow-md">
-                          <img src={sub.img} alt={sub.name} className="w-[45px] h-[45px] md:w-[55px] md:h-[55px] object-contain" />
+                 {activeCategory.subCategories.map((sub, idx) => (
+                   <div 
+                     key={idx} 
+                     // ✅ Click Subcategory -> Redirect to Product Listing
+                     onClick={() => handleSubCategoryClick(sub.name)}
+                     className="flex flex-col items-center group cursor-pointer"
+                   >
+                       {/* Circular Image Container */}
+                       <div className="w-[70px] h-[70px] md:w-[85px] md:h-[85px] rounded-full bg-gray-50 flex items-center justify-center mb-3 transition-transform duration-300 group-hover:scale-105 group-hover:shadow-md border border-transparent group-hover:border-gray-100">
+                         <img src={sub.img} alt={sub.name} className="w-[45px] h-[45px] md:w-[55px] md:h-[55px] object-contain" />
                        </div>
                        {/* Text */}
-                       <span className="text-[12px] md:text-[13px] text-gray-600 text-center leading-tight group-hover:text-[#ff6a00] font-medium px-2">
-                          {sub.name}
+                       <span className="text-[12px] md:text-[13px] text-gray-600 text-center leading-tight group-hover:text-[#ff6a00] font-medium px-2 line-clamp-2">
+                         {sub.name}
                        </span>
-                    </div>
-                  ))}
+                   </div>
+                 ))}
                </div>
             ) : (
                <div className="flex flex-col items-center justify-center h-[50%] text-gray-400">
-                  <span>No subcategories available for this demo.</span>
+                 <span>Select a category to view items.</span>
                </div>
             )}
           </div>
@@ -157,4 +188,4 @@ const CategoryDrawer = ({ isOpen, onClose }) => {
   );
 };
 
-export default CategoryDrawer;
+export default CategoryModel;
