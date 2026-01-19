@@ -10,7 +10,7 @@ import CategorySection from './CategorySection';
 import TopDeals from './TopDeals';
 import RankingArrivals from './RankingArrivals';
 import ServiceGrid from './ServiceGrid';
-import { showcaseData } from '../Data/ShowCaseData';
+import { showcaseData } from '../../Data/ShowCaseData';
 import FrequentlySearch from './FrequentlySearch';
 import CategoryModel from './CategoryModel';
 

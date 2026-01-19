@@ -1,9 +1,9 @@
 import React from 'react';
 import { Outlet } from 'react-router-dom';
-import Header from './Homepage/Header';
-import PostRequirement from './pages/PostRequirement/PostRequirement';
+import Header from './pages/Homepage/Header';
+import PostRequirement from './components/PostRequirement/PostRequirement';
 import ScrollToTop from './components/ScrollToTop';
-import Footer from './Homepage/Footer';
+import Footer from './pages/Homepage/Footer';
 
 const Layout = () => {
   return (

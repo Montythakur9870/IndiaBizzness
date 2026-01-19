@@ -1,7 +1,7 @@
 import React from 'react';
 import { Grid, ChevronDown } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { categoriesData } from '../Data/Categories'; // Ensure path is correct
+import { categoriesData } from '../../Data/Categories'; // Ensure path is correct
 
 const CategorySection = ({ onOpenDrawer }) => {
   const navigate = useNavigate();

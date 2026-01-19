@@ -27,7 +27,7 @@ const PostRequirement = () => {
         
         {/* Page Title */}
         <div className="text-center mb-12">
-          <h1 className="text-3xl md:text-4xl font-extrabold text-slate-800 mb-3">
+          <h1 className="text-3xl md:text-4xl font-extrabold text-[#2F3293] mb-3">
             One Request, <span className="text-[#ff6a00]">Multiple Quotes</span>
           </h1>
           <p className="text-slate-500">Tell us what you need, and we'll help you get the best deal.</p>
@@ -42,7 +42,7 @@ const PostRequirement = () => {
             <div className="relative border-l-2 border-dashed border-gray-300 ml-4 space-y-10 pb-2">
               {/* Step 1 */}
               <div className="relative pl-10">
-                <div className="absolute -left-[17px] top-0 w-9 h-9 bg-[#0076d7] text-white rounded-full flex items-center justify-center font-bold shadow-md">1</div>
+                <div className="absolute -left-[17px] top-0 w-9 h-9 bg-[#2F3293] text-white rounded-full flex items-center justify-center font-bold shadow-md">1</div>
                 <h4 className="font-bold text-lg text-slate-800">Post Your Requirement</h4>
                 <p className="text-sm text-slate-500 mt-1">Fill out the form with product details and your contact info.</p>
               </div>
@@ -77,7 +77,7 @@ const PostRequirement = () => {
             <div className="bg-white rounded-2xl shadow-xl shadow-slate-200/60 border border-white p-6 md:p-8">
               
               <div className="mb-6 pb-4 border-b border-gray-100">
-                <h2 className="text-xl font-bold text-[#0076d7]">Post Buy Requirement</h2>
+                <h2 className="text-xl font-bold text-[#2F3293]">Post Buy Requirement</h2>
                 <p className="text-xs text-slate-400 mt-1">Get quick quotes from sellers instantly.</p>
               </div>
 

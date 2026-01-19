@@ -11,12 +11,12 @@ import {
   MessageSquare,
   Settings,
   X,
-  LayoutDashboard
+  LayoutDashboard,
+  Check
 } from "lucide-react";
 
 // --- IMAGES ---
-import Logo from "../assets/indiabizzness.png"; 
-import MobileLogo from "../assets/favicon.gif"; // Ensure this path is correct
+import Logo from "../../assets/indiabizzness.png";
 
 const Header = () => {
   const location = useLocation();
@@ -43,6 +43,9 @@ const Header = () => {
   const [loadingLocation, setLoadingLocation] = useState(false);
   const [isMsgOpen, setIsMsgOpen] = useState(false);
 
+  // --- MOBILE LOCATION EDIT STATE ---
+  const [isEditingMobileLocation, setIsEditingMobileLocation] = useState(false);
+
   const isHomePage = location.pathname === "/";
   // Trigger sticky mode if not home page OR if scrolled down
   const stickyMode = !isHomePage || isScrolled;
@@ -58,7 +61,7 @@ const Header = () => {
     return () => window.removeEventListener("resize", handleResize);
   }, []);
 
-  // --- SCROLL HANDLER (DUAL LOGIC) ---
+  // --- SCROLL HANDLER (FIXED JITTER) ---
   useEffect(() => {
     const handleScroll = () => {
       const currentScrollY = window.scrollY;
@@ -69,6 +72,10 @@ const Header = () => {
 
       // 2. Mobile Hide/Show Logic
       if (isMobile) {
+        // ERROR FIX: Prevent "Bubbling" / Jitter
+        // Only trigger if scroll difference is > 10px (Threshold)
+        if (Math.abs(currentScrollY - lastScrollY) < 10) return;
+
         if (currentScrollY > lastScrollY && currentScrollY > 50) {
           // Scrolling DOWN -> Hide Top Bar
           setShowTopBar(false);
@@ -84,7 +91,7 @@ const Header = () => {
     return () => window.removeEventListener("scroll", handleScroll);
   }, [lastScrollY, isMobile]);
 
-  // --- AUTO DETECT LOCATION ---
+  // --- AUTO DETECT LOCATION (UPDATED FOR SECTOR/SUBURB) ---
   const detectCurrentLocation = () => {
     if (!navigator.geolocation) {
       setLocationQuery("Not supported");
@@ -101,16 +108,42 @@ const Header = () => {
             `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}`
           );
           const data = await response.json();
-          if (data.address) {
+          
+          if (data && data.address) {
+            const addr = data.address;
+
+            // 1. Identify the Main City/Town
             const city =
-              data.address.city ||
-              data.address.state_district ||
-              data.address.town ||
-              data.address.state ||
+              addr.city ||
+              addr.town ||
+              addr.village ||
+              addr.county ||
+              addr.state_district ||
+              addr.state ||
               "India";
-            const cleanCity = city.replace(" District", "");
-            setLocationQuery(cleanCity);
-            setHeaderLocation(cleanCity);
+
+            // 2. Identify the Specific Area (Sector, Suburb, Neighbourhood)
+            const specificArea = 
+              addr.suburb || 
+              addr.neighbourhood || 
+              addr.residential || 
+              addr.road || 
+              "";
+
+            // 3. Construct the detailed string (e.g., "Sector 62, Noida")
+            let detailedLocation = city;
+            
+            if (specificArea && specificArea !== city) {
+               detailedLocation = `${specificArea}, ${city}`;
+            }
+
+            // Cleanup: Remove " District" text if present
+            const cleanLocation = detailedLocation.replace(" District", "");
+
+            setLocationQuery(cleanLocation);
+            setHeaderLocation(cleanLocation);
+            // Reset Mobile Edit Mode on success
+            setIsEditingMobileLocation(false);
           } else {
             setLocationQuery("India");
           }
@@ -160,14 +193,23 @@ const Header = () => {
   };
 
   const selectLocation = (place) => {
-    const mainName =
-      place.address.city ||
-      place.address.town ||
-      place.address.state_district ||
-      place.display_name.split(",")[0];
-    setLocationQuery(mainName);
-    setHeaderLocation(mainName);
+    // Construct detailed name from selection if possible
+    const addr = place.address;
+    const city = addr.city || addr.town || addr.state_district || "";
+    const area = addr.suburb || addr.neighbourhood || "";
+    
+    let displayName = place.display_name.split(",")[0]; // Default fallback
+
+    if(city && area) {
+        displayName = `${area}, ${city}`;
+    } else if (city) {
+        displayName = city;
+    }
+
+    setLocationQuery(displayName);
+    setHeaderLocation(displayName);
     setIsLocationOpen(false);
+    setIsEditingMobileLocation(false); // Close mobile edit on selection
   };
 
   // --- CLICK OUTSIDE HANDLER ---
@@ -196,26 +238,26 @@ const Header = () => {
     navigate(path);
   };
 
+  // --- HELPER: Mobile Location Save ---
+  const handleMobileLocationSave = () => {
+     if(locationQuery && locationQuery !== "Locating...") {
+        setHeaderLocation(locationQuery);
+        setIsEditingMobileLocation(false);
+     }
+  };
+
   return (
     <>
-      {/* =========================================================
-          MOBILE HEADER (XL:HIDDEN)
-      ========================================================= */}
       <div className="xl:hidden fixed top-0 left-0 right-0 z-[60] bg-white transition-all duration-300 shadow-sm">
-        {/* 1. TOP ROW (Logo + Icons) */}
         <div
           className={`flex items-center justify-between px-4 transition-all duration-300 overflow-hidden ${
             showTopBar ? "h-[60px] opacity-100" : "h-0 opacity-0"
           }`}
         >
-          {/* Logo */}
           <Link to="/" className="flex-shrink-0">
             <img src={Logo} alt="Logo" className="h-8 object-contain" />
           </Link>
-
-          {/* Right Icons */}
           <div className="flex items-center gap-5">
-            {/* Message Icon */}
             <div
               className="relative cursor-pointer"
               onClick={() => navigate("/login")}
@@ -225,8 +267,6 @@ const Header = () => {
                 2
               </span>
             </div>
-
-            {/* Profile Icon */}
             <div
               className="cursor-pointer"
               onClick={() => setIsBottomSheetOpen(true)}
@@ -235,13 +275,11 @@ const Header = () => {
             </div>
           </div>
         </div>
-
-        {/* 2. SEARCH BAR ROW (With Rotating Blue Beam) */}
         <div className="px-3 pb-3 pt-1 bg-white">
           <div className="relative w-full h-[48px] rounded-full overflow-hidden flex items-center justify-center bg-gray-300">
-            {/* ROTATING BEAM */}
+
             <div className="absolute top-[-50%] left-[-50%] w-[200%] h-[200%] bg-[conic-gradient(from_0deg,transparent_55%,#2F3293_100%)] animate-border-spin"></div>
-            {/* INNER WHITE BOX */}
+
             <div className="absolute inset-[3px] bg-white rounded-full flex items-center px-4 z-10">
               <Search size={18} className="text-gray-400 mr-2" />
               <input
@@ -256,13 +294,9 @@ const Header = () => {
           </div>
         </div>
       </div>
-
-      {/* =========================================================
-          DESKTOP HEADER (HIDDEN XL:FLEX)
-      ========================================================= */}
       <div className="hidden xl:flex fixed top-0 left-0 right-0 z-50 bg-white h-[72px] shadow-sm border-b border-gray-100 transition-all duration-300">
         <div className="max-w-[1400px] mx-auto px-4 h-full flex items-center justify-between w-full">
-          {/* LOGO */}
+
           <Link to="/" className="flex items-center pr-4 cursor-pointer">
             <img
               src={Logo}
@@ -270,23 +304,17 @@ const Header = () => {
               className="h-8 md:h-10 w-auto object-contain"
             />
           </Link>
-
-          {/* MENU ITEMS */}
           <div className="flex items-center gap-6 text-[13px] text-gray-700 font-medium">
             <div className="flex items-center gap-2 hover:text-[#2F3293] cursor-pointer transition">
               <span className="text-gray-500">Deliver to:</span>
-              <span className="flex items-center gap-1 text-gray-800 font-bold">
-                <span className="bg-blue-50 text-[#2F3293] text-[10px] px-1.5 py-0.5 rounded border border-blue-200">
+              <span className="flex items-center gap-1 text-gray-800 font-bold max-w-[200px] truncate">
+                <span className="bg-blue-50 text-[#2F3293] text-[10px] px-1.5 py-0.5 rounded border border-blue-200 mr-1">
                   IN
                 </span>
                 {headerLocation}
               </span>
             </div>
             <div className="w-[1px] h-4 bg-gray-300"></div>
-            <div className="flex items-center gap-1 hover:text-[#2F3293] cursor-pointer transition">
-              <Globe size={16} /> <span>English-INR</span>
-            </div>
-            {/* Messages Dropdown */}
             <div ref={msgWrapperRef} className="relative">
               <button
                 onClick={() => setIsMsgOpen(!isMsgOpen)}
@@ -345,10 +373,6 @@ const Header = () => {
           </div>
         </div>
       </div>
-
-      {/* =========================================================
-          DESKTOP FLOATING/STICKY SEARCH BAR
-      ========================================================= */}
       <div
         className={`hidden xl:flex fixed transition-all duration-500 cubic-bezier(0.4, 0, 0.2, 1) ${
           stickyMode ? "z-[60]" : "z-[40]"
@@ -361,33 +385,25 @@ const Header = () => {
           maxWidth: stickyMode ? "850px" : "850px",
         }}
       >
-        {/* Container Logic:
-            - If stickyMode: use 'relative overflow-hidden' to clip the rotating beam.
-            - If normal: standard shadows and border.
-        */}
         <div
           className={`w-full transition-all duration-500 ${
             stickyMode
-              ? "h-[48px] rounded-full relative overflow-hidden flex items-center justify-center bg-gray-200" // Sticky: Same as Mobile
-              : "h-[64px] rounded-[32px] border-[2px] border-[#2F3293] shadow-2xl shadow-blue-100 mx-auto bg-white flex items-center overflow-visible" // Normal
+              ? "h-[48px] rounded-full relative overflow-hidden flex items-center justify-center bg-gray-200"
+              : "h-[64px] rounded-[32px] border-[2px] border-[#2F3293] shadow-2xl shadow-blue-100 mx-auto bg-white flex items-center overflow-visible"
           }`}
         >
-          {/* --- 1. ROTATING BEAM (Visible ONLY in Sticky Mode) --- */}
           <div
             className={`absolute top-[-50%] left-[-50%] w-[200%] h-[200%] bg-[conic-gradient(from_0deg,transparent_55%,#2F3293_100%)] animate-border-spin ${
               stickyMode ? "opacity-100" : "opacity-0"
             }`}
           ></div>
-
-          {/* --- 2. INNER WHITE CONTENT BOX --- */}
           <div
             className={`flex items-center w-full transition-all duration-300 z-10 ${
               stickyMode
-                ? "absolute inset-[2.5px] bg-white rounded-full" // Inset for sticky to show border
-                : "h-full bg-transparent rounded-[32px] static" // Full size for normal
+                ? "absolute inset-[2.5px] bg-white rounded-full"
+                : "h-full bg-transparent rounded-[32px] static"
             }`}
           >
-            {/* Location Section */}
             <div
               ref={locationWrapperRef}
               className={`flex items-center px-5 border-r border-gray-200 h-full relative ${
@@ -410,7 +426,6 @@ const Header = () => {
                 placeholder="City..."
                 className="w-full outline-none text-gray-700 text-sm font-semibold truncate bg-transparent"
               />
-              {/* Location Dropdown */}
               {isLocationOpen && (
                 <div className="absolute top-full left-0 w-[300px] bg-white shadow-xl rounded-lg mt-2 border border-gray-100 max-h-[300px] overflow-y-auto z-[70] no-scrollbar">
                   <div
@@ -438,21 +453,17 @@ const Header = () => {
                 </div>
               )}
             </div>
-
-            {/* Search Input */}
             <input
               type="text"
               placeholder="Search..."
               className="flex-1 px-4 text-gray-700 placeholder-gray-400 outline-none h-full bg-transparent text-[15px] rounded-r-full"
             />
-
-            {/* Search Button */}
             <div className="pr-1.5">
               <button
                 className={`flex items-center justify-center text-white font-bold transition-all duration-300 ${
                   stickyMode
-                    ? "bg-[#2F3293] w-[34px] h-[34px] rounded-full hover:bg-[#484fd6]" // Smaller button for sticky
-                    : "bg-gradient-to-r from-[#2F3293] to-[#484fd6] w-[130px] h-[52px] rounded-[28px] hover:shadow-lg" // Big button for normal
+                    ? "bg-[#2F3293] w-[34px] h-[34px] rounded-full hover:bg-[#484fd6]"
+                    : "bg-gradient-to-r from-[#2F3293] to-[#484fd6] w-[130px] h-[52px] rounded-[28px] hover:shadow-lg"
                 }`}
               >
                 <Search size={20} className={stickyMode ? "" : "mr-2"} />
@@ -462,31 +473,17 @@ const Header = () => {
           </div>
         </div>
       </div>
-
-      {/* =========================================================
-          SPACER (PREVENTS CONTENT OVERLAP) - CRITICAL FIX
-          This pushes the page content down so it doesn't hide behind header
-      ========================================================= */}
       <div className="w-full">
-        {/* Mobile Spacer: Approx 110px (TopBar + SearchBar height) */}
         <div
           className={`xl:hidden w-full transition-all duration-300 ${
             showTopBar ? "h-[115px]" : "h-[60px]"
           }`}
         ></div>
-
-        {/* Desktop Spacer: Exactly 72px (Header Height) */}
         <div className="hidden xl:block w-full h-[72px]"></div>
-
-        {/* Extra Spacer for Home Page Hero Section (Optional, keeps your original logic) */}
         {isHomePage && !isScrolled && (
           <div className="hidden xl:block w-full h-[140px]"></div>
         )}
       </div>
-
-      {/* =========================================================
-          MOBILE BOTTOM SHEET (Profile Menu)
-      ========================================================= */}
       <div
         className={`fixed inset-0 z-[100] transition-all duration-300 ${
           isBottomSheetOpen ? "visible" : "invisible pointer-events-none"
@@ -525,6 +522,7 @@ const Header = () => {
                 <X size={24} />
               </button>
             </div>
+
             <div className="space-y-1 mb-6">
               <div
                 onClick={() => handleNavClick("/login")}
@@ -548,15 +546,72 @@ const Header = () => {
                 <span className="font-medium text-gray-700">Inquiries</span>
               </div>
             </div>
-            <div className="bg-blue-50/50 p-4 rounded-xl border border-blue-100 mb-6 flex items-center justify-between">
-              <div className="flex items-center gap-2 text-[#2F3293]">
-                <MapPin size={18} />
-                <span className="text-sm font-bold">{headerLocation}</span>
-              </div>
-              <span className="text-xs text-gray-500 underline decoration-dotted cursor-pointer">
-                Change City
-              </span>
+            <div className="bg-blue-50/50 p-4 rounded-xl border border-blue-100 mb-6">
+              {!isEditingMobileLocation ? (
+                 // --- VIEW MODE ---
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2 text-[#2F3293]">
+                    <MapPin size={18} />
+                    <span className="text-sm font-bold truncate max-w-[180px]">{headerLocation}</span>
+                  </div>
+                  <span 
+                    onClick={() => {
+                        setIsEditingMobileLocation(true); 
+                        setLocationQuery(headerLocation);
+                    }}
+                    className="text-xs text-gray-500 underline decoration-dotted cursor-pointer hover:text-[#2F3293] p-1"
+                  >
+                    Change City
+                  </span>
+                </div>
+              ) : (
+                <div className="flex flex-col gap-3">
+                    <div className="flex items-center gap-2 w-full bg-white border border-blue-200 rounded-lg px-3 py-2">
+                         <MapPin size={16} className="text-gray-400 shrink-0"/>
+                         <input 
+                            type="text" 
+                            autoFocus
+                            value={locationQuery}
+                            onChange={(e) => setLocationQuery(e.target.value)}
+                            className="flex-1 text-sm outline-none text-gray-700 font-medium bg-transparent"
+                            placeholder="Enter City/Sector..."
+                         />
+                         {locationQuery && (
+                            <Check 
+                                size={18} 
+                                className="text-green-500 cursor-pointer" 
+                                onClick={handleMobileLocationSave}
+                            />
+                         )}
+                    </div>
+                    {suggestions.length > 0 && locationQuery.length > 2 && (
+                        <div className="bg-white rounded-lg border border-gray-100 overflow-hidden shadow-sm max-h-[150px] overflow-y-auto">
+                            {suggestions.map((place, idx) => (
+                                <div key={idx} onClick={() => selectLocation(place)} className="px-3 py-2 text-xs border-b border-gray-50 truncate active:bg-blue-50">
+                                     {place.address.city || place.display_name.split(",")[0]}
+                                </div>
+                            ))}
+                        </div>
+                    )}
+
+                    <div className="flex gap-2">
+                        <button 
+                            onClick={detectCurrentLocation}
+                            className="flex-1 flex items-center justify-center gap-1 bg-[#2F3293] text-white py-2 rounded-lg text-xs font-bold"
+                        >
+                            <Navigation size={12} /> {loadingLocation ? "Locating..." : "Auto Detect"}
+                        </button>
+                        <button 
+                            onClick={() => setIsEditingMobileLocation(false)}
+                            className="px-4 py-2 bg-gray-200 text-gray-600 rounded-lg text-xs font-bold"
+                        >
+                            Cancel
+                        </button>
+                    </div>
+                </div>
+              )}
             </div>
+
             <div className="grid grid-cols-2 gap-3 mb-4">
               <button
                 onClick={() => handleNavClick("/login")}
