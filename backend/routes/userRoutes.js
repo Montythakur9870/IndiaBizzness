@@ -1,13 +1,19 @@
 const express = require('express');
 const router = express.Router();
 const userController = require('../controllers/userController');
+const { protect } = require('../middleware/authMiddleware');
+const upload = require('../middleware/uploadMiddleware'); // Multer middleware
 
-// Middleware to check Admin (assuming you have one, else remove middleware for now)
-// const { protect, admin } = require('../middleware/authMiddleware');
-
-// Route: /api/users/all
+// --- ADMIN ROUTES ---
 router.get('/all', userController.getAllUsers); 
-router.put('/update/:id', userController.updateUserByAdmin);
 router.delete('/delete/:id', userController.deleteUser);
+
+// --- USER DASHBOARD ROUTES ---
+router.put(
+    '/update-profile', 
+    protect, // Checks JWT Token
+    upload.fields([{ name: 'userImage', maxCount: 1 }]), // Handles Image
+    userController.updateUserProfile
+);
 
 module.exports = router;

@@ -10,6 +10,7 @@ const API = axios.create({
   baseURL: API_URL,
 });
 
+// Interceptor to add Token to every request
 API.interceptors.request.use((req) => {
   if (localStorage.getItem('token')) {
     req.headers.Authorization = `Bearer ${localStorage.getItem('token')}`;
@@ -27,6 +28,13 @@ export const verifyForgotOtp = (data) => API.post('/auth/verify-forgot-otp', dat
 export const resetPassword = (data) => API.post('/auth/reset-password', data);
 export const deleteUser = (id) => API.delete(`/auth/delete/${id}`);
 export const updateUserRole = (data) => API.put('/auth/update-role', data);
+
+// --- USER PROFILE (LOGGED IN USER) ---
+// Note: This route must match your backend mounting (e.g., /api/users/update-profile)
+export const updateUserProfileApi = (formData) => 
+    API.put('/users/update-profile', formData, { 
+        headers: { "Content-Type": "multipart/form-data" } 
+    });
 
 // --- USER MANAGEMENT (ADMIN) ---
 export const getAllUsersApi = (page = 1, search = '', role = '') => 

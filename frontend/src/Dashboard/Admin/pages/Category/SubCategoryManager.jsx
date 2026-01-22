@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { Upload, Plus, Search, Edit, Trash2, X, ChevronLeft, ChevronRight, Image as ImageIcon, RefreshCcw, Layers, ImagePlus } from 'lucide-react';
+import { Upload, Plus, Search, Edit, Trash2, X, ChevronLeft, ChevronRight, Image as ImageIcon, RefreshCcw, Layers, ImagePlus, Crown } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 
-// ✅ IMPORT: SERVER_URL from api.js (No more hardcoding)
+// ✅ IMPORT: SERVER_URL from api.js
 import { 
     getSubCategories, 
     addSubCategoryApi, 
@@ -22,16 +22,11 @@ const SubCategoryManager = () => {
     const [search, setSearch] = useState('');
     const [editingId, setEditingId] = useState(null);
 
-    // --- Helper: Get Full Image URL (Centralized Logic) ---
+    // --- Helper: Get Full Image URL ---
     const getFullUrl = (dbPath) => {
         if (!dbPath) return null;
-        // 1. Windows path (\) ko Linux path (/) m badlo
         const cleanPath = dbPath.replace(/\\/g, '/');
-        
-        // 2. Check karo ki path m starting slash h ya nhi taki double // na aaye
         const finalPath = cleanPath.startsWith('/') ? cleanPath : `/${cleanPath}`;
-        
-        // 3. SERVER_URL + Path jod do
         return `${SERVER_URL}${finalPath}`;
     };
 
@@ -73,7 +68,7 @@ const SubCategoryManager = () => {
             <div className="flex justify-between items-center mb-6">
                 <div>
                     <h2 className="text-2xl font-bold text-gray-800">Sub-Category Manager</h2>
-                    <p className="text-sm text-gray-500">Manage sub-categories, banners, and details.</p>
+                    <p className="text-sm text-gray-500">Manage listing access & details.</p>
                 </div>
                 <div className="flex bg-white p-1 rounded-xl border shadow-sm">
                     <button onClick={switchToList} className={`px-4 py-2 text-sm font-bold rounded-lg ${activeTab==='list'?'bg-slate-900 text-white':'text-gray-600'}`}>List</button>
@@ -98,7 +93,7 @@ const SubCategoryManager = () => {
                                     <tr>
                                         <th className="px-6 py-4">Image/Banner</th>
                                         <th className="px-6 py-4">Info</th>
-                                        <th className="px-6 py-4">Parent Category</th>
+                                        <th className="px-6 py-4">Access Type</th> {/* Updated Header */}
                                         <th className="px-6 py-4">Status</th>
                                         <th className="px-6 py-4 text-center">Actions</th>
                                     </tr>
@@ -108,26 +103,28 @@ const SubCategoryManager = () => {
                                         <tr key={item.id} className="hover:bg-blue-50/30">
                                             <td className="px-6 py-4">
                                                 <div className="flex gap-2">
-                                                    <div className="w-12 h-12 rounded bg-gray-100 border flex items-center justify-center overflow-hidden" title="Icon">
+                                                    <div className="w-12 h-12 rounded bg-gray-100 border flex items-center justify-center overflow-hidden">
                                                         {item.image ? <img src={getFullUrl(item.image)} className="w-full h-full object-cover" onError={(e)=>{e.target.src='https://via.placeholder.com/50'}}/> : <ImageIcon size={20} className="text-gray-300"/>}
-                                                    </div>
-                                                    <div className="w-20 h-12 rounded bg-gray-100 border flex items-center justify-center overflow-hidden" title="Banner">
-                                                        {item.banner ? <img src={getFullUrl(item.banner)} className="w-full h-full object-cover" onError={(e)=>{e.target.src='https://via.placeholder.com/80x50'}}/> : <span className="text-[10px] text-gray-400">No Banner</span>}
                                                     </div>
                                                 </div>
                                             </td>
                                             <td className="px-6 py-4">
                                                 <div className="font-bold text-gray-800">{item.name}</div>
-                                                <div className="text-xs text-gray-500 truncate w-40">{item.subtitle}</div>
-                                                <div className="flex gap-1 mt-1">
-                                                    {item.is_frequently_searched===1 && <span className="text-[10px] bg-purple-100 text-purple-700 px-1 rounded">Freq</span>}
-                                                    {item.is_main_20===1 && <span className="text-[10px] bg-orange-100 text-orange-700 px-1 rounded">Main20</span>}
+                                                <div className="flex items-center gap-1 text-xs text-gray-500 mt-1">
+                                                    <Layers size={10}/> {item.parent_category_name || 'N/A'}
                                                 </div>
                                             </td>
+                                            {/* --- ACCESS TYPE COLUMN --- */}
                                             <td className="px-6 py-4">
-                                                <span className="flex items-center gap-1 text-sm font-medium text-slate-700 bg-slate-100 px-2 py-1 rounded-md">
-                                                    <Layers size={12}/> {item.parent_category_name || 'N/A'}
-                                                </span>
+                                                {item.is_premium_only === 1 ? (
+                                                    <span className="flex items-center w-fit gap-1 text-[10px] font-bold text-amber-700 bg-amber-100 px-2 py-1 rounded border border-amber-200">
+                                                        <Crown size={12} fill="currentColor"/> PREMIUM ONLY
+                                                    </span>
+                                                ) : (
+                                                    <span className="text-[10px] font-bold text-slate-600 bg-slate-100 px-2 py-1 rounded">
+                                                        FREE / GENERAL
+                                                    </span>
+                                                )}
                                             </td>
                                             <td className="px-6 py-4">
                                                 {item.is_active ? <span className="text-xs font-bold text-green-600 bg-green-100 px-2 py-1 rounded-full">Active</span> : <span className="text-xs font-bold text-red-600 bg-red-100 px-2 py-1 rounded-full">Inactive</span>}
@@ -182,7 +179,8 @@ const SubCategoryForm = ({ onSuccess, onCancel, editMode, editId, existingData, 
         isActive: true,
         showOnHome: false,
         freqSearch: false,
-        main20: false
+        main20: false,
+        isPremiumOnly: false // <--- New State Field
     });
 
     useEffect(() => {
@@ -201,7 +199,8 @@ const SubCategoryForm = ({ onSuccess, onCancel, editMode, editId, existingData, 
                     isActive: !!item.is_active,
                     showOnHome: !!item.show_on_home,
                     freqSearch: !!item.is_frequently_searched,
-                    main20: !!item.is_main_20
+                    main20: !!item.is_main_20,
+                    isPremiumOnly: !!item.is_premium_only // <--- Load Data
                 });
                 if (item.image) setImgPreview(getFullUrl(item.image));
                 if (item.banner) setBannerPreview(getFullUrl(item.banner));
@@ -254,11 +253,11 @@ const SubCategoryForm = ({ onSuccess, onCancel, editMode, editId, existingData, 
                 {/* 2. Subtitle & Slug */}
                 <div className="grid md:grid-cols-2 gap-6">
                     <div>
-                        <label className="block text-sm font-bold mb-2">Subtitle (Short Info)</label>
-                        <input type="text" className="w-full p-3 border rounded-xl" value={formData.subtitle} onChange={(e)=>setFormData({...formData, subtitle: e.target.value})} placeholder="e.g. Best for Industrial use" />
+                        <label className="block text-sm font-bold mb-2">Subtitle</label>
+                        <input type="text" className="w-full p-3 border rounded-xl" value={formData.subtitle} onChange={(e)=>setFormData({...formData, subtitle: e.target.value})} />
                     </div>
                     <div>
-                        <label className="block text-sm font-bold mb-2">Slug (Optional)</label>
+                        <label className="block text-sm font-bold mb-2">Slug</label>
                         <input type="text" className="w-full p-3 border rounded-xl font-mono text-sm text-blue-600" value={formData.slug} onChange={(e)=>setFormData({...formData, slug: e.target.value})} />
                     </div>
                 </div>
@@ -266,12 +265,11 @@ const SubCategoryForm = ({ onSuccess, onCancel, editMode, editId, existingData, 
                 {/* 3. Description */}
                 <div>
                     <label className="block text-sm font-bold mb-2">Description</label>
-                    <textarea className="w-full p-3 border rounded-xl h-24" value={formData.description} onChange={(e)=>setFormData({...formData, description: e.target.value})} placeholder="Detailed info about subcategory..."></textarea>
+                    <textarea className="w-full p-3 border rounded-xl h-24" value={formData.description} onChange={(e)=>setFormData({...formData, description: e.target.value})}></textarea>
                 </div>
 
-                {/* 4. Images (Icon & Banner) */}
+                {/* 4. Images */}
                 <div className="grid md:grid-cols-2 gap-6">
-                    {/* Icon */}
                     <div>
                         <label className="block text-sm font-bold mb-2">Icon Image</label>
                         <div className="flex items-start gap-4">
@@ -280,16 +278,10 @@ const SubCategoryForm = ({ onSuccess, onCancel, editMode, editId, existingData, 
                             </div>
                             <label className="border p-3 rounded-xl cursor-pointer hover:bg-gray-50 flex-1 text-center text-sm">
                                 <Upload className="mx-auto mb-1 text-blue-500" size={16}/> Upload Icon
-                                <input type="file" hidden accept="image/*" onChange={(e)=>{
-                                    if(e.target.files[0]){
-                                        setFormData({...formData, image: e.target.files[0]});
-                                        setImgPreview(URL.createObjectURL(e.target.files[0]));
-                                    }
-                                }}/>
+                                <input type="file" hidden accept="image/*" onChange={(e)=>{if(e.target.files[0]){setFormData({...formData, image: e.target.files[0]}); setImgPreview(URL.createObjectURL(e.target.files[0]));}}}/>
                             </label>
                         </div>
                     </div>
-                    {/* Banner */}
                     <div>
                         <label className="block text-sm font-bold mb-2">Banner Image</label>
                         <div className="flex items-start gap-4">
@@ -298,19 +290,29 @@ const SubCategoryForm = ({ onSuccess, onCancel, editMode, editId, existingData, 
                             </div>
                             <label className="border p-3 rounded-xl cursor-pointer hover:bg-gray-50 flex-1 text-center text-sm">
                                 <Upload className="mx-auto mb-1 text-purple-500" size={16}/> Upload Banner
-                                <input type="file" hidden accept="image/*" onChange={(e)=>{
-                                    if(e.target.files[0]){
-                                        setFormData({...formData, banner: e.target.files[0]});
-                                        setBannerPreview(URL.createObjectURL(e.target.files[0]));
-                                    }
-                                }}/>
+                                <input type="file" hidden accept="image/*" onChange={(e)=>{if(e.target.files[0]){setFormData({...formData, banner: e.target.files[0]}); setBannerPreview(URL.createObjectURL(e.target.files[0]));}}}/>
                             </label>
                         </div>
                     </div>
                 </div>
 
-                {/* 5. Toggles & Index */}
-                <div className="grid grid-cols-2 md:grid-cols-5 gap-4 bg-gray-50 p-6 rounded-xl border items-center">
+                {/* 5. Settings Toggles */}
+                <div className="bg-orange-50 p-6 rounded-xl border border-orange-100">
+                    <h4 className="font-bold text-orange-800 mb-4 flex items-center gap-2"><Crown size={18}/> Premium Settings</h4>
+                    <div className="flex items-center gap-4">
+                        <Toggle 
+                            label="Premium Members Only" 
+                            checked={formData.isPremiumOnly} 
+                            onChange={(v)=>setFormData({...formData, isPremiumOnly: v})} 
+                            color="orange"
+                        />
+                        <p className="text-xs text-orange-600 max-w-sm">
+                            Enable this to restrict listing products in this category to <b>Premium/Paid</b> members only. Free members cannot list here.
+                        </p>
+                    </div>
+                </div>
+
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 bg-gray-50 p-6 rounded-xl border items-center">
                     <div className="col-span-2 md:col-span-1">
                         <label className="text-xs font-bold text-gray-500">Home Index</label>
                         <input type="number" className="w-full p-2 border rounded mt-1" value={formData.home_index} onChange={(e)=>setFormData({...formData, home_index: e.target.value})} />
@@ -330,12 +332,12 @@ const SubCategoryForm = ({ onSuccess, onCancel, editMode, editId, existingData, 
     );
 };
 
-const Toggle = ({ label, checked, onChange }) => (
+const Toggle = ({ label, checked, onChange, color='blue' }) => (
     <div className="flex flex-col gap-2">
         <span className="text-xs font-bold text-gray-500 uppercase">{label}</span>
         <label className="relative inline-flex items-center cursor-pointer">
             <input type="checkbox" className="sr-only peer" checked={checked} onChange={(e)=>onChange(e.target.checked)} />
-            <div className="w-11 h-6 bg-gray-200 peer-focus:ring-4 peer-focus:ring-blue-100 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+            <div className={`w-11 h-6 bg-gray-200 peer-focus:ring-4 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all ${color === 'orange' ? 'peer-focus:ring-orange-100 peer-checked:bg-orange-500' : 'peer-focus:ring-blue-100 peer-checked:bg-blue-600'}`}></div>
         </label>
     </div>
 );

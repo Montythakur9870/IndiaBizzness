@@ -29,12 +29,17 @@ const storage = multer.diskStorage({
             case 'banner':
                 uploadPath += 'subcategorybanner/'; // For SubCategory Banner
                 break;
+            case 'userImage':
+                uploadPath += 'users/';          // For User Profile Pictures
+                break;
+
             default:
                 uploadPath += 'others/';         // Fallback folder
                 break;
         }
 
         // Create the specific folder if it doesn't exist
+        // Note: '..' moves up from 'middleware' folder to root
         ensureFolderExists(path.join(__dirname, '..', uploadPath));
         
         cb(null, uploadPath);

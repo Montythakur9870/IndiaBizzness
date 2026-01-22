@@ -23,11 +23,11 @@ const deleteLocalFile = (relativePath) => {
 // --- HELPER: Generate Slug ---
 const generateSlug = (text) => {
     return text.toString().toLowerCase()
-        .replace(/\s+/g, '-')           // Replace spaces with -
-        .replace(/[^\w\-]+/g, '')       // Remove all non-word chars
-        .replace(/\-\-+/g, '-')         // Replace multiple - with single -
-        .replace(/^-+/, '')             // Trim - from start
-        .replace(/-+$/, '');            // Trim - from end
+        .replace(/\s+/g, '-')            // Replace spaces with -
+        .replace(/[^\w\-]+/g, '')        // Remove all non-word chars
+        .replace(/\-\-+/g, '-')          // Replace multiple - with single -
+        .replace(/^-+/, '')              // Trim - from start
+        .replace(/-+$/, '');             // Trim - from end
 };
 
 // ==========================================
@@ -82,24 +82,22 @@ exports.getSubCategoryBySlug = async (req, res) => {
 // --- 4. ADD SUB-CATEGORY ---
 exports.createSubCategory = async (req, res) => {
     try {
-        // 1. Destructure all fields (including new ones)
+        // 1. Destructure all fields (including new isPremiumOnly)
         const { 
             category_id, name, subtitle, description, slug, 
-            home_index, isActive, showOnHome, freqSearch, main20 
+            home_index, isActive, showOnHome, freqSearch, main20,
+            isPremiumOnly // <--- NEW FIELD
         } = req.body;
         
         // 2. Handle Files (Image & Banner)
-        // Multer with .fields() puts files in req.files['fieldname'] array
         let imagePath = null;
         let bannerPath = null;
 
         if (req.files) {
             if (req.files['image']) {
-                // Save path like: uploads/subcategory/123-file.jpg
                 imagePath = req.files['image'][0].path.replace(/\\/g, '/');
             }
             if (req.files['banner']) {
-                // Save path like: uploads/subcategorybanner/123-file.jpg
                 bannerPath = req.files['banner'][0].path.replace(/\\/g, '/');
             }
         }
@@ -112,6 +110,9 @@ exports.createSubCategory = async (req, res) => {
         const show_on_home = (showOnHome === 'true' || showOnHome === '1') ? 1 : 0;
         const is_freq = (freqSearch === 'true' || freqSearch === '1') ? 1 : 0;
         const is_main = (main20 === 'true' || main20 === '1') ? 1 : 0;
+        
+        // New Premium Logic
+        const is_premium_only = (isPremiumOnly === 'true' || isPremiumOnly === '1') ? 1 : 0;
 
         // 5. Save to Database
         await SubCategory.create({
@@ -126,7 +127,8 @@ exports.createSubCategory = async (req, res) => {
             is_active, 
             show_on_home, 
             is_frequently_searched: is_freq, 
-            is_main_20: is_main
+            is_main_20: is_main,
+            is_premium_only // <--- Passed to Model
         });
 
         res.status(201).json({ success: true, message: "SubCategory Created Successfully" });
@@ -143,7 +145,8 @@ exports.updateSubCategory = async (req, res) => {
         const { id } = req.params;
         const { 
             category_id, name, subtitle, description, slug, 
-            home_index, isActive, showOnHome, freqSearch, main20 
+            home_index, isActive, showOnHome, freqSearch, main20,
+            isPremiumOnly // <--- NEW FIELD
         } = req.body;
 
         // 1. Check if exists
@@ -167,10 +170,9 @@ exports.updateSubCategory = async (req, res) => {
         // 4. Handle Slug Logic
         let finalSlug = oldItem.slug;
         if (slug) {
-            finalSlug = generateSlug(slug); // If user provided new slug
+            finalSlug = generateSlug(slug);
         } else if (name && name !== oldItem.name) {
-            // Optional: If name changed but slug wasn't provided, should we auto-update slug?
-            // Usually keeping old slug is safer for SEO, but here we update it if explicit slug is empty.
+            // Optional: Auto update slug if name changes and no specific slug provided
             // finalSlug = generateSlug(name); 
         }
 
@@ -179,6 +181,9 @@ exports.updateSubCategory = async (req, res) => {
         const show_on_home = showOnHome !== undefined ? (showOnHome === 'true' || showOnHome === '1' ? 1 : 0) : oldItem.show_on_home;
         const is_freq = freqSearch !== undefined ? (freqSearch === 'true' || freqSearch === '1' ? 1 : 0) : oldItem.is_frequently_searched;
         const is_main = main20 !== undefined ? (main20 === 'true' || main20 === '1' ? 1 : 0) : oldItem.is_main_20;
+        
+        // New Premium Logic
+        const is_premium_only = isPremiumOnly !== undefined ? (isPremiumOnly === 'true' || isPremiumOnly === '1' ? 1 : 0) : oldItem.is_premium_only;
 
         // 6. Update Database
         await SubCategory.update(id, {
@@ -186,14 +191,15 @@ exports.updateSubCategory = async (req, res) => {
             name: name || oldItem.name,
             subtitle: subtitle !== undefined ? subtitle : oldItem.subtitle,
             description: description !== undefined ? description : oldItem.description,
-            slug: finalSlug,
-            image: imagePath,
-            banner: bannerPath,
+            slug: finalSlug, 
+            image: imagePath, 
+            banner: bannerPath, 
             home_index: home_index || oldItem.home_index,
             is_active, 
             show_on_home, 
             is_frequently_searched: is_freq, 
-            is_main_20: is_main
+            is_main_20: is_main,
+            is_premium_only // <--- Passed to Model
         });
 
         res.json({ success: true, message: "SubCategory Updated Successfully" });

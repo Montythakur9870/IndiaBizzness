@@ -40,34 +40,36 @@ class SubCategory {
     return rows[0];
   }
 
-  // --- CREATE ---
+  // --- CREATE (Updated with is_premium_only) ---
   static async create(data) {
     const { 
         category_id, name, subtitle, description, slug, image, banner, 
-        home_index, is_active, show_on_home, is_frequently_searched, is_main_20 
+        home_index, is_active, show_on_home, is_frequently_searched, is_main_20, 
+        is_premium_only // <--- New Field
     } = data;
 
     return db.query(
       `INSERT INTO subcategories 
-      (category_id, name, subtitle, description, slug, image, banner, home_index, is_active, show_on_home, is_frequently_searched, is_main_20) 
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [category_id, name, subtitle, description, slug, image, banner, home_index, is_active, show_on_home, is_frequently_searched, is_main_20]
+      (category_id, name, subtitle, description, slug, image, banner, home_index, is_active, show_on_home, is_frequently_searched, is_main_20, is_premium_only) 
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [category_id, name, subtitle, description, slug, image, banner, home_index, is_active, show_on_home, is_frequently_searched, is_main_20, is_premium_only]
     );
   }
 
-  // --- UPDATE ---
+  // --- UPDATE (Updated with is_premium_only) ---
   static async update(id, data) {
     const { 
         category_id, name, subtitle, description, slug, image, banner, 
-        home_index, is_active, show_on_home, is_frequently_searched, is_main_20 
+        home_index, is_active, show_on_home, is_frequently_searched, is_main_20, 
+        is_premium_only // <--- New Field
     } = data;
 
     return db.query(
       `UPDATE subcategories SET 
       category_id=?, name=?, subtitle=?, description=?, slug=?, image=?, banner=?, 
-      home_index=?, is_active=?, show_on_home=?, is_frequently_searched=?, is_main_20=? 
+      home_index=?, is_active=?, show_on_home=?, is_frequently_searched=?, is_main_20=?, is_premium_only=? 
       WHERE id=?`,
-      [category_id, name, subtitle, description, slug, image, banner, home_index, is_active, show_on_home, is_frequently_searched, is_main_20, id]
+      [category_id, name, subtitle, description, slug, image, banner, home_index, is_active, show_on_home, is_frequently_searched, is_main_20, is_premium_only, id]
     );
   }
 

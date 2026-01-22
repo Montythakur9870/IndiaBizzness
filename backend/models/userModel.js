@@ -1,6 +1,7 @@
 const db = require('../config/db');
 
 class User {
+  // --- Find User Helpers ---
   static async findByEmail(email) {
     const [rows] = await db.query('SELECT * FROM users WHERE email = ?', [email]);
     return rows[0];
@@ -11,40 +12,60 @@ class User {
     return rows[0];
   }
 
-  // --- 1. CREATE USER (Updated with Seller Fields) ---
+  // --- 1. CREATE USER (Unified / Simplified) ---
   static async create(userData) {
-    const { 
-        name, email, phone, password, isSeller, otp, otpExpires,
-        // Seller Fields
-        companyName, gstNumber, street, city, state, pincode, website, establishmentYear 
-    } = userData;
+    const { name, email, phone, password, otp, otpExpires } = userData;
 
-    // Default ranking logic based on free plan
-    const rankingScore = 0; 
-    const membershipType = 'free';
-
+    // Default values: Verified=0, Ranking=0, Membership=Free
     return db.query(
       `INSERT INTO users 
-      (name, email, phone, password, is_seller, otp, otp_expires, is_verified, 
-       company_name, gst_number, street, city, state, pincode, website, establishment_year, ranking_score, membership_type) 
-      VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        name, email, phone, password, isSeller, otp, otpExpires,
-        companyName || null, gstNumber || null, street || null, city || null, state || null, pincode || null, website || null, establishmentYear || null, rankingScore, membershipType
-      ]
+      (name, email, phone, password, otp, otp_expires, is_verified, membership_type, ranking_score) 
+      VALUES (?, ?, ?, ?, ?, ?, 0, 'free', 0)`,
+      [name, email, phone, password, otp, otpExpires]
     );
   }
 
-  // --- 2. UPDATE FOR RE-REGISTER ---
+  // --- 2. UPDATE FOR RE-REGISTER (If user exists but not verified) ---
   static async updateForReRegister(email, userData) {
-     const { name, phone, password, isSeller, otp, otpExpires, companyName } = userData;
+     const { name, phone, password, otp, otpExpires } = userData;
      return db.query(
-      'UPDATE users SET name=?, phone=?, password=?, is_seller=?, otp=?, otp_expires=?, company_name=? WHERE email=?',
-      [name, phone, password, isSeller, otp, otpExpires, companyName, email]
+      'UPDATE users SET name=?, phone=?, password=?, otp=?, otp_expires=? WHERE email=?',
+      [name, phone, password, otp, otpExpires, email]
     );
   }
 
-  // --- 3. GET ALL USERS (For Admin - Pagination & Search) ---
+  // --- 3. UPDATE PROFILE (Dynamic - Handles Personal & Business Fields) ---
+  static async updateProfile(id, data) {
+    const fields = [];
+    const values = [];
+
+    // Allowed columns based on your new SQL schema
+    const allowedColumns = [
+      'name', 'phone', 'alt_phone', 'alt_email', 'user_image',
+      'company_name', 'gst_number', 'business_category', 'other_business_type',
+      'website', 'establishment_year',
+      'country', 'state', 'city', 'pincode', 'street', // Personal Address
+      'office_state', 'office_city', 'office_pincode', 'office_address', // Office Address
+      'description', 'main_products', 'company_details'
+    ];
+
+    Object.keys(data).forEach(key => {
+      // Only update if field is allowed and value is not undefined
+      if (allowedColumns.includes(key) && data[key] !== undefined) {
+        fields.push(`${key} = ?`);
+        values.push(data[key]);
+      }
+    });
+
+    if (fields.length === 0) return null;
+
+    values.push(id);
+    const query = `UPDATE users SET ${fields.join(', ')} WHERE id = ?`;
+    
+    return db.query(query, values);
+  }
+
+  // --- 4. GET ALL USERS (Admin) ---
   static async getAllUsers(page = 1, limit = 10, search = '', role = '') {
     const offset = (page - 1) * limit;
     let query = 'SELECT * FROM users WHERE 1=1';
@@ -61,13 +82,11 @@ class User {
         params.push(role);
     }
 
-    // Sort by ID Descending
     query += ' ORDER BY id DESC LIMIT ? OFFSET ?';
     params.push(Number(limit), Number(offset));
 
     const [users] = await db.query(query, params);
     
-    // Count Query for Pagination
     let countQuery = 'SELECT COUNT(*) as total FROM users WHERE 1=1';
     let countParams = [];
     
@@ -82,30 +101,10 @@ class User {
     }
 
     const [countResult] = await db.query(countQuery, countParams);
-
     return { users, total: countResult[0].total };
   }
 
-  // --- 4. UPDATE USER (Admin Control) ---
-  static async updateUser(id, data) {
-    // Dynamic Query Builder
-    const fields = [];
-    const values = [];
-
-    Object.keys(data).forEach(key => {
-        // Map frontend camelCase to DB snake_case
-        const dbKey = key.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`);
-        fields.push(`${dbKey} = ?`);
-        values.push(data[key]);
-    });
-
-    values.push(id);
-    const query = `UPDATE users SET ${fields.join(', ')} WHERE id = ?`;
-    
-    return db.query(query, values);
-  }
-
-  // --- Existing Methods ---
+  // --- 5. AUTH UTILS ---
   static async verifyUser(email) {
     return db.query('UPDATE users SET is_verified = 1, otp = NULL, otp_expires = NULL WHERE email = ?', [email]);
   }

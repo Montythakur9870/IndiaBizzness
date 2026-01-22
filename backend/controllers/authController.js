@@ -4,15 +4,11 @@ const jwt = require('jsonwebtoken');
 const sendEmail = require('../utils/sendEmail');
 
 const generateOTP = () => Math.floor(1000 + Math.random() * 9000).toString();
-// ... imports same
 
+// --- 1. REGISTER (Simplified) ---
 exports.registerUser = async (req, res) => {
   try {
-    // Destructure ALL fields including new seller fields
-    const { 
-        name, email, phone, password, isSeller, 
-        companyName, gstNumber, street, city, state, pincode, website, establishmentYear 
-    } = req.body;
+    const { name, email, phone, password } = req.body;
 
     let user = await User.findByEmail(email);
 
@@ -26,8 +22,7 @@ exports.registerUser = async (req, res) => {
     const otpExpires = new Date(Date.now() + 10 * 60 * 1000); 
 
     const userData = {
-        name, email, phone, password: hashedPassword, isSeller, otp, otpExpires,
-        companyName, gstNumber, street, city, state, pincode, website, establishmentYear
+        name, email, phone, password: hashedPassword, otp, otpExpires
     };
 
     if (user && user.is_verified === 0) {
@@ -45,10 +40,10 @@ exports.registerUser = async (req, res) => {
   }
 };
 
-// --- 2. RESEND OTP (New Logic) ---
+// --- 2. RESEND OTP ---
 exports.resendOtp = async (req, res) => {
     try {
-        const { email, type } = req.body; // type: 'register' or 'forgot'
+        const { email, type } = req.body; 
         const user = await User.findByEmail(email);
         
         if (!user) return res.status(404).json({ message: "User not found" });
@@ -69,22 +64,33 @@ exports.resendOtp = async (req, res) => {
 exports.verifyEmailAndRegister = async (req, res) => {
     try {
         const { email, otp } = req.body;
+        // 1. Database se Pura User Data nikalo
         const user = await User.findByEmail(email);
 
         if (!user) return res.status(400).json({ message: "User not found" });
+        
+        // OTP Check
         if (user.otp !== otp || new Date() > new Date(user.otp_expires)) {
             return res.status(400).json({ message: "Invalid or Expired OTP" });
         }
 
+        // Verify User
         await User.verifyUser(email);
-        const token = jwt.sign({ id: user.id, role: user.role }, process.env.JWT_SECRET, { expiresIn: '1d' });
+        const token = jwt.sign({ id: user.id, role: user.role }, process.env.JWT_SECRET, { expiresIn: '7d' });
 
+        // --- FIX: SENSITIVE DATA HATAO ---
+        delete user.password;
+        delete user.otp;
+        delete user.otp_expires;
+
+        // --- FIX: PURA USER OBJECT BHEJO ---
         res.json({
             message: "Verified & Logged In!",
             token,
-            user: { id: user.id, name: user.name, email: user.email, role: user.role, is_seller: user.is_seller }
+            user // Ab isme company_name, phone, address sab jayega
         });
     } catch (error) {
+        console.error(error);
         res.status(500).json({ message: 'Verification Error' });
     }
 };
@@ -93,22 +99,37 @@ exports.verifyEmailAndRegister = async (req, res) => {
 exports.loginUser = async (req, res) => {
   try {
     const { email, password } = req.body;
+    // 1. Database se Pura User Data nikalo
     const user = await User.findByEmail(email);
 
-    if (!user) return res.status(400).json({ message: 'User not found' });
-    if (user.is_verified === 0) return res.status(403).json({ message: 'Email not verified. Please Register/Verify first.' });
+    if (!user) return res.status(400).json({ message: "User not found" });
+    if (user.is_verified === 0) return res.status(403).json({ message: "Email not verified." });
 
     const isMatch = await bcrypt.compare(password, user.password);
-    if (!isMatch) return res.status(400).json({ message: 'Invalid Password' });
+    if (!isMatch) return res.status(400).json({ message: "Invalid Password" });
 
-    const token = jwt.sign({ id: user.id, role: user.role }, process.env.JWT_SECRET, { expiresIn: '1d' });
-    res.json({ token, user: { id: user.id, name: user.name, email: user.email, role: user.role, is_seller: user.is_seller } });
+    const token = jwt.sign({ id: user.id, role: user.role }, process.env.JWT_SECRET, { expiresIn: '7d' });
+
+    // --- FIX: SENSITIVE DATA HATAO ---
+    delete user.password;
+    delete user.otp;
+    delete user.otp_expires;
+
+    // --- FIX: PURA USER OBJECT BHEJO ---
+    res.json({ 
+        token, 
+        user // Pehle hum yaha manually { id, name, email } bhej rahe the, isliye data nahi aa raha tha
+    });
+
   } catch (error) {
+    console.error(error);
     res.status(500).json({ message: 'Server Error' });
   }
 };
 
-// --- 5. FORGOT PASS: SEND OTP ---
+
+
+// --- 5. FORGOT PASSWORD ---
 exports.forgotPassword = async (req, res) => {
     try {
         const { email } = req.body;
@@ -126,7 +147,7 @@ exports.forgotPassword = async (req, res) => {
     }
 };
 
-// --- 6. VERIFY FORGOT OTP (New Step) ---
+// --- 6. VERIFY FORGOT OTP ---
 exports.verifyForgotOtp = async (req, res) => {
     try {
         const { email, otp } = req.body;
@@ -145,8 +166,6 @@ exports.verifyForgotOtp = async (req, res) => {
 exports.resetPassword = async (req, res) => {
     try {
         const { email, newPassword } = req.body;
-        // Direct update because OTP was verified in previous step (Frontend flow control)
-        // For extra security, you could use a temporary token, but simplified here.
         const salt = await bcrypt.genSalt(10);
         const hashedPassword = await bcrypt.hash(newPassword, salt);
         await User.updatePassword(email, hashedPassword);

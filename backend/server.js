@@ -21,6 +21,7 @@ const analyticRoutes = require('./routes/analyticsRoutes');
 const categoryRoutes = require('./routes/categoryRoutes');
 const subCategoryRoutes = require('./routes/subCategoryRoutes');
 const userRoutes = require('./routes/userRoutes');
+const planRoutes = require('./routes/planRoutes');
 
 const app = express();
 
@@ -44,6 +45,7 @@ app.use('/api/analytics', analyticRoutes);
 app.use('/api/categories', categoryRoutes);
 app.use('/api/subcategories', subCategoryRoutes);
 app.use('/api/users', userRoutes);
+app.use('/api/plans', planRoutes);
 
 // Test Route
 app.get('/', (req, res) => {
