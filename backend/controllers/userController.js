@@ -1,4 +1,5 @@
 const User = require('../models/userModel');
+const Plan = require('../models/planModel'); // Ensure Plan model exists
 
 // --- 1. GET ALL USERS (Admin) ---
 exports.getAllUsers = async (req, res) => {
@@ -22,28 +23,44 @@ exports.getAllUsers = async (req, res) => {
     }
 };
 
-// --- 2. UPDATE PROFILE (User Dashboard) ---
-// This handles the form from UserProfile.jsx
+// --- 2. GET MY PROFILE (Logged In User) ---
+exports.getMyProfile = async (req, res) => {
+    try {
+        const user = await User.findById(req.user.id);
+        
+        if (!user) {
+            return res.status(404).json({ success: false, message: "User not found" });
+        }
+
+        // Sensitive data remove karein
+        delete user.password;
+        delete user.otp;
+        delete user.otp_expires;
+
+        res.json({ success: true, user });
+    } catch (error) {
+        console.error("Get Profile Error:", error);
+        res.status(500).json({ success: false, message: "Server Error" });
+    }
+};
+
+// --- 3. UPDATE PROFILE (User Dashboard) ---
 exports.updateUserProfile = async (req, res) => {
     try {
-        const userId = req.user.id; // From Middleware
+        const userId = req.user.id;
         const body = req.body;
         let userImage = null;
 
-        // Handle Image Upload
         if (req.files && req.files['userImage']) {
             userImage = req.files['userImage'][0].path.replace(/\\/g, '/');
         }
 
-        // Mapping Frontend (camelCase) to DB (snake_case)
         const dbData = {
-            // Personal
             name: body.fullName,
             phone: body.mobileNumber,
             alt_phone: body.alternativeNumber,
             alt_email: body.alternateEmailId,
             
-            // Business
             company_name: body.companyName,
             gst_number: body.gstNumber,
             business_category: body.businessCategory,
@@ -53,7 +70,6 @@ exports.updateUserProfile = async (req, res) => {
             main_products: body.mainProducts,
             company_details: body.companyDetails,
 
-            // Addresses
             country: body.country,
             state: body.state,
             city: body.city,
@@ -66,13 +82,10 @@ exports.updateUserProfile = async (req, res) => {
             office_address: body.officeAddress
         };
 
-        if (userImage) {
-            dbData.user_image = userImage;
-        }
+        if (userImage) dbData.user_image = userImage;
 
         await User.updateProfile(userId, dbData);
         
-        // Fetch updated user to return to frontend context
         const updatedUser = await User.findById(userId);
         delete updatedUser.password;
         delete updatedUser.otp;
@@ -85,7 +98,8 @@ exports.updateUserProfile = async (req, res) => {
     }
 };
 
-// --- 3. DELETE USER (Admin) ---
+
+// --- 4. DELETE USER (Admin) ---
 exports.deleteUser = async (req, res) => {
     try {
         const { id } = req.params;
@@ -93,5 +107,42 @@ exports.deleteUser = async (req, res) => {
         res.json({ success: true, message: "User Deleted Successfully" });
     } catch (error) {
         res.status(500).json({ success: false, message: "Delete Failed" });
+    }
+};
+
+
+
+// --- UPGRADE MEMBERSHIP (FIXED) ---
+exports.upgradeMembership = async (req, res) => {
+    try {
+        const userId = req.user.id; 
+        const { planId } = req.body; 
+
+        // 1. Validate Plan
+        const plan = await Plan.findById(planId);
+        if (!plan) return res.status(404).json({ success: false, message: "Plan not found" });
+
+        // 2. Perform Update
+        await User.assignPlan(userId, plan.id, plan.duration_days);
+
+        // 3. CRITICAL: Fetch FRESH user data (Joined with Plan details)
+        const updatedUser = await User.findById(userId);
+
+        // Remove sensitive data
+        if(updatedUser) {
+            delete updatedUser.password;
+            delete updatedUser.otp;
+        }
+
+        // 4. Send back the UPDATED user object
+        res.json({ 
+            success: true, 
+            message: `Membership upgraded to ${plan.tier}`,
+            user: updatedUser // This is what the frontend needs
+        });
+
+    } catch (error) {
+        console.error("Upgrade Error:", error);
+        res.status(500).json({ success: false, message: "Upgrade Failed" });
     }
 };

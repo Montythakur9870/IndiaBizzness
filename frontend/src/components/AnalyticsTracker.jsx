@@ -15,12 +15,7 @@ const AnalyticsTracker = () => {
       hasTracked.current = true;
 
       try {
-        console.log("Analytics: Sending tracking request...");
-        
-        // Har refresh par ye call hoga -> Backend me row banegi -> Total count badhega
         await trackWebsiteVisit();
-        
-        console.log("Analytics: Visit Counted!");
       } catch (error) {
         console.error("Analytics Error:", error);
       }

@@ -2,17 +2,17 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../../context/AuthContext';
 import { 
     User, Building, MapPin, Save, Upload, Mail, Phone, Globe, 
-    FileText, Briefcase, CheckCircle 
+    FileText, Briefcase 
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { updateUserProfileApi, SERVER_URL } from '../../../service/api'; 
 
 const UserProfile = () => {
-  const { user, setUser } = useAuth(); // Context se user data le rahe hain
+  const { user, setUser } = useAuth(); // Context se user data
   const [loading, setLoading] = useState(false);
   const [imgPreview, setImgPreview] = useState(null);
 
-  // --- 1. INITIAL STATE (Default Empty Strings) ---
+  // --- 1. INITIAL STATE ---
   const [formData, setFormData] = useState({
     // Personal Info
     userImage: null, 
@@ -34,7 +34,7 @@ const UserProfile = () => {
     state: '',
     city: '',
     pinCode: '',
-    address: '', // Maps to DB 'street'
+    address: '',
 
     // Office Address
     officeState: '',
@@ -48,43 +48,35 @@ const UserProfile = () => {
     description: '' 
   });
 
-  // --- 2. LOAD DATA ON MOUNT (Mapping Backend -> Frontend) ---
+  // --- 2. LOAD DATA FROM CONTEXT (Original Logic) ---
   useEffect(() => {
-    console.log("User Data Received in Profile:", user); // DEBUGGING: Check Console
-
     if (user) {
       setFormData(prev => ({
         ...prev,
-        
-        // --- PERSONAL INFO ---
-        // Backend key: user.name -> Frontend key: fullName
+        // Mapping Database fields to Form State
         fullName: user.name || '',
         mobileNumber: user.phone || '',
-        alternativeNumber: user.alt_phone || '', 
+        alternativeNumber: user.alt_phone || '',
         emailId: user.email || '',
         alternateEmailId: user.alt_email || '',
         
-        // --- BUSINESS INFO ---
         companyName: user.company_name || '',
         gstNumber: user.gst_number || '',
         businessCategory: user.business_category || '',
         otherBusinessType: user.other_business_type || '',
         website: user.website || '',
 
-        // --- PERSONAL ADDRESS ---
         country: user.country || 'India',
         state: user.state || '',
         city: user.city || '',
-        pinCode: user.pincode || '', // DB me 'pincode' h
-        address: user.street || '',  // DB me 'street' h
+        pinCode: user.pincode || '',
+        address: user.street || '', 
 
-        // --- OFFICE ADDRESS ---
         officeState: user.office_state || '',
         officeCity: user.office_city || '',
         officePinCode: user.office_pincode || '',
         officeAddress: user.office_address || '',
         
-        // --- DETAILS ---
         mainProducts: user.main_products || '',
         companyDetails: user.company_details || '',
         description: user.description || ''
@@ -92,7 +84,6 @@ const UserProfile = () => {
 
       // Image Preview Logic
       if (user.user_image) {
-        // Replace backslashes with forward slashes for URL
         const cleanPath = user.user_image.replace(/\\/g, '/');
         setImgPreview(`${SERVER_URL}/${cleanPath}`);
       }
@@ -107,7 +98,7 @@ const UserProfile = () => {
   const handleImageChange = (e) => {
     const file = e.target.files[0];
     if (file) {
-      if (file.size > 2 * 1024 * 1024) { // 2MB Limit
+      if (file.size > 2 * 1024 * 1024) {
           return toast.error("Image size must be less than 2MB");
       }
       setFormData({ ...formData, userImage: file });
@@ -121,14 +112,12 @@ const UserProfile = () => {
 
     const data = new FormData();
     
-    // Sirf wahi fields append karein jo empty/null nahi hain (User Image ko chhod kar)
     Object.keys(formData).forEach(key => {
       if (key !== 'userImage' && formData[key] !== null && formData[key] !== undefined) {
           data.append(key, formData[key]);
       }
     });
 
-    // Image alag se append karein
     if (formData.userImage) {
       data.append('userImage', formData.userImage);
     }
@@ -138,7 +127,6 @@ const UserProfile = () => {
       
       if (res.data.success) {
         toast.success("Profile Updated Successfully!");
-        // Context update karein taki header me photo/name turant change ho jaye
         if(setUser) setUser(res.data.user); 
       } else {
         toast.error(res.data.message || "Failed to update");
@@ -154,33 +142,22 @@ const UserProfile = () => {
   return (
     <div className="max-w-5xl mx-auto pb-12 animate-in fade-in zoom-in-95 duration-500">
       
-      {/* HEADER SECTION */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-4">
-        <div>
-            <h2 className="text-2xl font-bold text-gray-800">My Profile</h2>
-            <p className="text-sm text-gray-500">Manage your personal & business identity.</p>
-        </div>
-        <button 
-            onClick={handleSubmit} 
-            disabled={loading} 
-            className="bg-[#2F3293] text-white px-6 py-3 rounded-xl font-bold hover:bg-[#23256e] shadow-lg shadow-blue-900/20 flex items-center gap-2 transition-all disabled:opacity-70 disabled:cursor-not-allowed"
-        >
-            <Save size={18} /> {loading ? 'Saving...' : 'Save Changes'}
-        </button>
+      {/* HEADER (Button Removed) */}
+      <div className="mb-8">
+        <h2 className="text-2xl font-bold text-gray-800">My Profile</h2>
+        <p className="text-sm text-gray-500">Manage your personal & business identity.</p>
       </div>
 
       <form className="space-y-6" onSubmit={handleSubmit}>
 
-        {/* =========================================
-            SECTION 1: PERSONAL INFORMATION
-           ========================================= */}
+        {/* SECTION 1: PERSONAL INFORMATION */}
         <div className="bg-white p-6 md:p-8 rounded-2xl shadow-sm border border-gray-200">
             <h3 className="text-lg font-bold text-gray-800 mb-6 flex items-center gap-2 border-b pb-3">
                 <User className="text-[#2F3293]" size={20}/> Personal Information
             </h3>
             
             <div className="flex flex-col md:flex-row gap-8">
-                {/* Profile Image Upload */}
+                {/* Profile Image */}
                 <div className="flex flex-col items-center gap-3">
                     <div className="w-32 h-32 rounded-full border-4 border-gray-100 bg-gray-50 overflow-hidden relative shadow-inner group">
                         {imgPreview ? (
@@ -240,9 +217,7 @@ const UserProfile = () => {
             </div>
         </div>
 
-        {/* =========================================
-            SECTION 2: BUSINESS INFORMATION
-           ========================================= */}
+        {/* SECTION 2: BUSINESS INFORMATION */}
         <div className="bg-white p-6 md:p-8 rounded-2xl shadow-sm border border-gray-200">
             <div className="flex items-center justify-between border-b pb-3 mb-6">
                 <h3 className="text-lg font-bold text-gray-800 flex items-center gap-2">
@@ -255,27 +230,31 @@ const UserProfile = () => {
                 <InputGroup label="Company Name" name="companyName" value={formData.companyName} onChange={handleChange} icon={Building} />
                 <InputGroup label="GST Number" name="gstNumber" value={formData.gstNumber} onChange={handleChange} icon={FileText} />
                 
-                {/* Business Category */}
+                {/* --- UPDATED CATEGORIES AS REQUESTED --- */}
                 <div>
                     <label className="text-xs font-bold text-gray-500 uppercase mb-1 block">Business Category</label>
                     <div className="relative">
                         <Briefcase className="absolute left-3 top-3 text-gray-400" size={16}/>
-                        <select name="businessCategory" value={formData.businessCategory} onChange={handleChange} className="w-full pl-10 p-2.5 bg-white border border-gray-200 rounded-lg outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100 text-sm transition-all appearance-none">
+                        <select 
+                            name="businessCategory" 
+                            value={formData.businessCategory} 
+                            onChange={handleChange} 
+                            className="w-full pl-10 p-2.5 bg-white border border-gray-200 rounded-lg outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100 text-sm appearance-none"
+                        >
                             <option value="">Select Category</option>
-                            <option value="Manufacturer">Manufacturer</option>
-                            <option value="Wholesaler">Wholesaler</option>
-                            <option value="Retailer">Retailer</option>
+                            <option value="Manufacturing Company">Manufacturing Company</option>
+                            <option value="Trading Company">Trading Company</option>
                             <option value="Service Provider">Service Provider</option>
-                            <option value="Trader">Trader</option>
-                            <option value="Exporter">Exporter</option>
+                            <option value="Distributor/Wholesaler">Distributor/ Whole seller</option>
+                            <option value="Used Machinery Dealer">Used Machinery Dealer</option>
                         </select>
                     </div>
                 </div>
 
-                <InputGroup label="Other Business Type" name="otherBusinessType" value={formData.otherBusinessType} onChange={handleChange} />
+                <InputGroup label="Other Type" name="otherBusinessType" value={formData.otherBusinessType} onChange={handleChange} />
                 
                 <div className="md:col-span-2">
-                    <InputGroup label="Website URL" name="website" value={formData.website} onChange={handleChange} placeholder="https://www.yourcompany.com" icon={Globe} />
+                    <InputGroup label="Website" name="website" value={formData.website} onChange={handleChange} placeholder="https://..." icon={Globe} />
                 </div>
             </div>
 
@@ -294,19 +273,30 @@ const UserProfile = () => {
 
             {/* Descriptions */}
             <div className="space-y-4 pt-6 border-t border-gray-100">
-                <InputGroup label="Main Products You Sell" name="mainProducts" value={formData.mainProducts} onChange={handleChange} placeholder="e.g. Steel Pipes, Cotton Fabric, Solar Panels..." />
+                <InputGroup label="Main Products You Sell" name="mainProducts" value={formData.mainProducts} onChange={handleChange} placeholder="e.g. Steel Pipes, CNC Machines..." />
                 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
                         <label className="text-xs font-bold text-gray-500 uppercase mb-1 block">Company Details</label>
-                        <textarea name="companyDetails" value={formData.companyDetails} onChange={handleChange} placeholder="Describe your company history, vision, etc." className="w-full p-3 bg-white border border-gray-200 rounded-lg h-28 resize-none outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100 text-sm transition-all"></textarea>
+                        <textarea name="companyDetails" value={formData.companyDetails} onChange={handleChange} placeholder="Describe your company..." className="w-full p-3 bg-white border border-gray-200 rounded-lg h-28 resize-none outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100 text-sm transition-all"></textarea>
                     </div>
                     <div>
                         <label className="text-xs font-bold text-gray-500 uppercase mb-1 block">General Description</label>
-                        <textarea name="description" value={formData.description} onChange={handleChange} placeholder="Any other info you want to display on profile..." className="w-full p-3 bg-white border border-gray-200 rounded-lg h-28 resize-none outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100 text-sm transition-all"></textarea>
+                        <textarea name="description" value={formData.description} onChange={handleChange} placeholder="Any other info..." className="w-full p-3 bg-white border border-gray-200 rounded-lg h-28 resize-none outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100 text-sm transition-all"></textarea>
                     </div>
                 </div>
             </div>
+        </div>
+
+        {/* --- BOTTOM ACTION BUTTON (Updated) --- */}
+        <div className="sticky bottom-0 bg-white/90 backdrop-blur-md p-4 -mx-4 border-t border-gray-200 flex justify-end items-center gap-4 z-10 md:static md:bg-transparent md:border-0 md:p-0 md:mx-0">
+            <button 
+                type="submit"
+                disabled={loading} 
+                className="bg-[#2F3293] text-white px-8 py-3 rounded-xl font-bold hover:bg-[#23256e] shadow-lg shadow-blue-900/20 flex items-center gap-2 transition-all disabled:opacity-70 disabled:cursor-not-allowed"
+            >
+                <Save size={18} /> {loading ? 'Saving...' : 'Save All Changes'}
+            </button>
         </div>
 
       </form>
@@ -315,7 +305,7 @@ const UserProfile = () => {
 };
 
 // --- Reusable Input Component ---
-const InputGroup = ({ label, name, value, onChange, placeholder, type = "text", icon: Icon }) => (
+const InputGroup = ({ label, name, value, onChange, placeholder, type = "text", icon: Icon, disabled=false }) => (
     <div>
         {label && <label className="text-xs font-bold text-gray-500 uppercase mb-1 block">{label}</label>}
         <div className="relative group">
@@ -325,8 +315,9 @@ const InputGroup = ({ label, name, value, onChange, placeholder, type = "text", 
                 name={name} 
                 value={value} 
                 onChange={onChange} 
+                disabled={disabled}
                 placeholder={placeholder}
-                className={`w-full p-2.5 bg-white border border-gray-200 rounded-lg outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 text-sm transition-all ${Icon ? 'pl-10' : 'pl-3'}`} 
+                className={`w-full p-2.5 bg-white border border-gray-200 rounded-lg outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 text-sm transition-all ${Icon ? 'pl-10' : 'pl-3'} ${disabled ? 'bg-gray-100 text-gray-500 cursor-not-allowed' : ''}`} 
             />
         </div>
     </div>

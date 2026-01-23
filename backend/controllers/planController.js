@@ -1,40 +1,68 @@
 const Plan = require('../models/planModel');
 
-// --- PUBLIC / USER API ---
-exports.getPlans = async (req, res) => {
+// Public: Get Active Plans
+exports.getPublicPlans = async (req, res) => {
     try {
         const plans = await Plan.getAllActive();
         res.json({ success: true, plans });
     } catch (error) {
-        res.status(500).json({ message: "Error fetching plans" });
+        console.error(error);
+        res.status(500).json({ success: false, message: "Error fetching plans" });
     }
 };
 
-// --- ADMIN APIs ---
+// Admin: Get All Plans
+exports.getAllPlansAdmin = async (req, res) => {
+    try {
+        const plans = await Plan.getAllAdmin();
+        res.json({ success: true, plans });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ success: false, message: "Server Error" });
+    }
+};
+
+// Admin: Create Plan
 exports.createPlan = async (req, res) => {
     try {
-        // req.body se data lo
         await Plan.create(req.body);
         res.status(201).json({ success: true, message: "Plan Created Successfully" });
     } catch (error) {
-        res.status(500).json({ message: "Error creating plan" });
+        console.error(error);
+        res.status(500).json({ success: false, message: "Error creating plan" });
     }
 };
 
+// Admin: Update Plan
 exports.updatePlan = async (req, res) => {
     try {
         await Plan.update(req.params.id, req.body);
-        res.json({ success: true, message: "Plan Updated" });
+        res.json({ success: true, message: "Plan Updated Successfully" });
     } catch (error) {
-        res.status(500).json({ message: "Error updating plan" });
+        console.error(error);
+        res.status(500).json({ success: false, message: "Error updating plan" });
     }
 };
 
+// Admin: Delete Plan
 exports.deletePlan = async (req, res) => {
     try {
         await Plan.delete(req.params.id);
-        res.json({ success: true, message: "Plan Deleted" });
+        res.json({ success: true, message: "Plan Deleted Successfully" });
     } catch (error) {
-        res.status(500).json({ message: "Error deleting plan" });
+        console.error(error);
+        res.status(500).json({ success: false, message: "Error deleting plan" });
+    }
+};
+
+// Admin: Get Single Plan
+exports.getPlanById = async (req, res) => {
+    try {
+        const plan = await Plan.findById(req.params.id);
+        if (!plan) return res.status(404).json({ message: "Plan not found" });
+        res.json({ success: true, plan });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ success: false, message: "Server Error" });
     }
 };

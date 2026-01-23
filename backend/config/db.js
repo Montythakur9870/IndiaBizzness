@@ -11,8 +11,6 @@ const pool = mysql.createPool({
   connectionLimit: 10,
   queueLimit: 0
 });
-
-// Promise use karenge taaki async/await use kar sakein
 const promisePool = pool.promise();
 
 console.log("Database Configured...");

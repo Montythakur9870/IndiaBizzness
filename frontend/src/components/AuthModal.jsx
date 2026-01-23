@@ -1,14 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { 
-  X, Mail, Lock, User, Phone, ArrowRight, ArrowLeft,
-  Eye, EyeOff, ShieldCheck, Globe, KeyRound, Briefcase, Home, Clock,
-  Building, MapPin, Calendar, FileText
+  Mail, Lock, User, Phone, ArrowRight, ArrowLeft,
+  Eye, EyeOff, ShieldCheck, Globe, KeyRound, Home, Clock, X
 } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext'; 
 import { toast } from 'react-hot-toast';
 
-// --- Input Component (Reusable) ---
+// --- Reusable Input Component ---
 const InputGroup = ({ icon: Icon, type, name, placeholder, value, onChange, isPass = false, show, toggle, ...props }) => (
     <div className="relative group w-full">
         <Icon className="absolute left-3 top-3.5 text-gray-400 group-focus-within:text-[#2F3293] transition-colors" size={18}/>
@@ -53,15 +52,9 @@ const AuthPage = () => {
   const [showPass, setShowPass] = useState(false);
   const [showConfirmPass, setShowConfirmPass] = useState(false);
 
-  // --- FULL FORM DATA STATE ---
+  // --- FORM DATA STATE ---
   const [formData, setFormData] = useState({
-    // Basic Info
-    name: '', email: '', phone: '', password: '', confirmPassword: '', 
-    isSeller: false, otp: '',
-    // Seller Specific: Business Info
-    companyName: '', gstNumber: '', website: '', establishmentYear: '',
-    // Seller Specific: Address Info
-    street: '', city: '', state: '', pincode: '', country: 'India'
+    name: '', email: '', phone: '', password: '', confirmPassword: '', otp: ''
   });
 
   const handleChange = (e) => {
@@ -82,11 +75,18 @@ const AuthPage = () => {
   const handleLogin = async (e) => {
     e.preventDefault();
     setLoading(true);
+    
+    // Login API Call
     const user = await login(formData.email, formData.password);
     setLoading(false);
+
     if (user) {
-        if (user.role === 'admin') navigate('/admin', { replace: true });
-        else navigate(from === '/dashboard' ? '/dashboard' : from, { replace: true });
+        if (user.role === 'admin') {
+            navigate('/admin', { replace: true });
+        } else {
+            const target = from.includes('/admin') ? '/dashboard' : from;
+            navigate(target, { replace: true });
+        }
     }
   };
 
@@ -97,15 +97,7 @@ const AuthPage = () => {
         return toast.error("Passwords do not match!");
     }
     
-    // Basic Validation for Seller
-    if (formData.isSeller) {
-        if (!formData.companyName || !formData.gstNumber || !formData.city) {
-            return toast.error("Please fill required Business Details");
-        }
-    }
-
     setLoading(true);
-    // Passing full formData to context -> api
     const success = await registerStep1(formData);
     setLoading(false);
     if (success) {
@@ -120,12 +112,13 @@ const AuthPage = () => {
       setLoading(true);
       const user = await verifyAndRegister(formData.email, formData.otp.trim());
       setLoading(false);
-      if (user) navigate('/dashboard');
+      
+      if (user) {
+          navigate('/dashboard'); 
+      }
   };
 
   // --- 3. FORGOT PASSWORD FLOW ---
-  
-  // Step A: Send OTP
   const handleForgotSend = async (e) => {
       e.preventDefault();
       setLoading(true);
@@ -138,7 +131,6 @@ const AuthPage = () => {
       }
   };
 
-  // Step B: Verify OTP
   const handleVerifyForgot = async (e) => {
       e.preventDefault();
       if(!formData.otp || formData.otp.length < 4) return toast.error("Enter valid OTP");
@@ -146,12 +138,9 @@ const AuthPage = () => {
       setLoading(true);
       const success = await verifyForgotOtp(formData.email, formData.otp.trim());
       setLoading(false);
-      if(success) {
-          setView('forgot_new_pass');
-      }
+      if(success) setView('forgot_new_pass');
   };
 
-  // Step C: Reset Password
   const handleResetFinal = async (e) => {
       e.preventDefault();
       if(formData.newPassword !== formData.confirmNewPassword) return toast.error("Passwords mismatch!");
@@ -175,17 +164,28 @@ const AuthPage = () => {
     <div className="min-h-screen w-full flex items-center justify-center bg-gray-100 p-4 relative font-sans">
       <div className="absolute inset-0 bg-[#2F3293]/5 z-0"></div>
       
-      <div className="bg-white w-full max-w-[1000px] rounded-2xl shadow-2xl overflow-hidden flex flex-col md:flex-row relative z-10 min-h-[600px] animate-in zoom-in-95 duration-500">
+      {/* Main Container: Flex-col on mobile, Flex-row on desktop */}
+      <div className="bg-white w-full max-w-[1000px] rounded-2xl shadow-2xl overflow-hidden flex flex-col md:flex-row relative z-10 min-h-[500px] md:min-h-[600px] animate-in zoom-in-95 duration-500">
         
-        <button onClick={() => navigate('/')} className="absolute top-6 left-6 z-20 flex items-center gap-2 text-gray-500 hover:text-[#2F3293] transition-colors font-medium text-sm bg-white/80 px-3 py-1.5 rounded-full backdrop-blur-sm border border-gray-100 shadow-sm">
-            <Home size={16} /> <span className="hidden sm:inline">Back to Home</span>
+        {/* Mobile: Top Navigation Bar */}
+        <div className="absolute top-0 left-0 w-full flex justify-between items-center p-4 z-20 md:hidden bg-white/90 backdrop-blur-sm border-b border-gray-100">
+             <button onClick={() => navigate('/')} className="text-gray-500 hover:text-[#2F3293] flex items-center gap-1 text-sm font-medium">
+                <ArrowLeft size={18} /> Home
+             </button>
+             <button onClick={() => navigate('/')} className="p-1 bg-gray-100 rounded-full text-gray-500">
+                <X size={18} />
+             </button>
+        </div>
+
+        {/* Desktop: Absolute Buttons */}
+        <button onClick={() => navigate('/')} className="hidden md:flex absolute top-6 left-6 z-20 items-center gap-2 text-gray-500 hover:text-[#2F3293] transition-colors font-medium text-sm bg-white/80 px-3 py-1.5 rounded-full backdrop-blur-sm border border-gray-100 shadow-sm">
+            <Home size={16} /> <span>Back to Home</span>
+        </button>
+        <button onClick={() => navigate('/')} className="hidden md:flex absolute top-4 right-4 z-20 p-2 bg-gray-100 rounded-full hover:bg-gray-200 text-gray-500 transition-colors">
+            <X size={20} />
         </button>
 
-        <button onClick={() => navigate('/')} className="absolute top-4 right-4 z-20 p-2 bg-gray-100 rounded-full hover:bg-gray-200 text-gray-500 transition-colors">
-          <X size={20} />
-        </button>
-
-        {/* --- LEFT SIDE (Banner) --- */}
+        {/* --- LEFT SIDE (Banner - Hidden on Mobile) --- */}
         <div className="hidden md:flex w-5/12 p-10 flex-col justify-between text-white relative bg-[#2F3293]">
             <div className="absolute inset-0 bg-gradient-to-br from-[#2F3293] to-[#1a1c5e]"></div>
             <div className="relative z-10 mt-16">
@@ -194,8 +194,8 @@ const AuthPage = () => {
                 </h2>
                 <p className="text-blue-100 text-sm opacity-90 leading-relaxed">
                   {view.includes('register') || view.includes('verify_reg')
-                    ? "Create your account to connect with verified buyers and sellers across India. Sellers get exclusive tools to grow their business." 
-                    : "Login to access your dashboard, manage orders, and check verified leads."}
+                    ? "Create your account to connect with buyers and sellers across India." 
+                    : "Login to access your dashboard and manage your account."}
                 </p>
             </div>
             <div className="relative z-10 space-y-5">
@@ -205,13 +205,13 @@ const AuthPage = () => {
             <div className="relative z-10 text-[11px] text-blue-200/60 text-center mt-8">&copy; 2026 IndiaBizzness. All Rights Reserved.</div>
         </div>
 
-        {/* --- RIGHT SIDE (Forms) --- */}
-        <div className="w-full md:w-7/12 p-8 md:p-12 bg-white relative flex flex-col justify-center overflow-y-auto max-h-[90vh] custom-scrollbar">
+        {/* --- RIGHT SIDE (Forms - Full Width on Mobile) --- */}
+        <div className="w-full md:w-7/12 p-6 pt-16 md:p-12 bg-white relative flex flex-col justify-center overflow-y-auto max-h-[90vh] md:max-h-full custom-scrollbar">
           
           {/* VIEW 1: LOGIN */}
           {view === 'login' && (
             <div className="animate-in slide-in-from-right-8 duration-300">
-                <h3 className="text-2xl font-bold text-slate-800 mb-6">Sign In</h3>
+                <h3 className="text-2xl md:text-3xl font-bold text-slate-800 mb-6">Sign In</h3>
                 <form onSubmit={handleLogin} className="space-y-5">
                     <InputGroup icon={Mail} type="email" name="email" placeholder="Email Address" value={formData.email} onChange={handleChange} />
                     <InputGroup icon={Lock} name="password" placeholder="Password" value={formData.password} onChange={handleChange} isPass={true} show={showPass} toggle={() => setShowPass(!showPass)} />
@@ -225,58 +225,22 @@ const AuthPage = () => {
           {/* VIEW 2: REGISTER */}
           {view === 'register' && (
              <div className="animate-in slide-in-from-right-8 duration-300">
-                <h3 className="text-2xl font-bold text-slate-800 mb-4">Create Account</h3>
+                <h3 className="text-2xl md:text-3xl font-bold text-slate-800 mb-4">Create Account</h3>
                 <form onSubmit={handleRegister} className="space-y-4">
-                    
-                    {/* Role Switcher */}
-                    <div className="flex p-1 bg-gray-100 rounded-lg mb-4">
-                        <button type="button" onClick={() => setFormData({...formData, isSeller: false})} className={`flex-1 py-2.5 text-sm font-bold rounded-md transition-all flex items-center justify-center gap-2 ${!formData.isSeller ? 'bg-white text-[#2F3293] shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}><User size={16}/>Buyer</button>
-                        <button type="button" onClick={() => setFormData({...formData, isSeller: true})} className={`flex-1 py-2.5 text-sm font-bold rounded-md transition-all flex items-center justify-center gap-2 ${formData.isSeller ? 'bg-white text-[#e65100] shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}><Briefcase size={16}/>Seller</button>
-                    </div>
-
-                    {/* Basic Details */}
                     <div className="space-y-4">
-                        <div className="grid grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <InputGroup icon={User} type="text" name="name" placeholder="Full Name" value={formData.name} onChange={handleChange} />
                             <InputGroup icon={Phone} type="tel" name="phone" placeholder="Mobile" value={formData.phone} onChange={handleChange} />
                         </div>
                         <InputGroup icon={Mail} type="email" name="email" placeholder="Email Address" value={formData.email} onChange={handleChange} />
                     </div>
 
-                    {/* SELLER SPECIFIC FIELDS */}
-                    {formData.isSeller && (
-                        <div className="space-y-4 pt-2">
-                            {/* Business Profile */}
-                            <div className="bg-orange-50 p-4 rounded-xl border border-orange-100 space-y-3">
-                                <h4 className="text-xs font-bold text-orange-700 uppercase tracking-wider flex items-center gap-1"><Building size={14}/> Business Profile</h4>
-                                <InputGroup icon={Building} type="text" name="companyName" placeholder="Company Name *" value={formData.companyName} onChange={handleChange} />
-                                <div className="grid grid-cols-2 gap-4">
-                                    <InputGroup icon={ShieldCheck} type="text" name="gstNumber" placeholder="GST Number *" value={formData.gstNumber} onChange={handleChange} />
-                                    <InputGroup icon={Calendar} type="number" name="establishmentYear" placeholder="Est. Year" value={formData.establishmentYear} onChange={handleChange} optional/>
-                                </div>
-                                <InputGroup icon={Globe} type="text" name="website" placeholder="Website URL (Optional)" value={formData.website} onChange={handleChange} optional/>
-                            </div>
-
-                            {/* Address Details */}
-                            <div className="bg-gray-50 p-4 rounded-xl border border-gray-100 space-y-3">
-                                <h4 className="text-xs font-bold text-gray-500 uppercase tracking-wider flex items-center gap-1"><MapPin size={14}/> Address Details</h4>
-                                <InputGroup icon={MapPin} type="text" name="street" placeholder="Street Address / Area" value={formData.street} onChange={handleChange} />
-                                <div className="grid grid-cols-2 gap-4">
-                                    <InputGroup icon={Home} type="text" name="city" placeholder="City *" value={formData.city} onChange={handleChange} />
-                                    <InputGroup icon={FileText} type="text" name="state" placeholder="State" value={formData.state} onChange={handleChange} />
-                                </div>
-                                <InputGroup icon={MapPin} type="text" name="pincode" placeholder="Pincode" value={formData.pincode} onChange={handleChange} />
-                            </div>
-                        </div>
-                    )}
-
-                    {/* Password Section */}
-                    <div className="grid grid-cols-2 gap-4 pt-2">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
                         <InputGroup icon={Lock} name="password" placeholder="Password" value={formData.password} onChange={handleChange} isPass={true} show={showPass} toggle={() => setShowPass(!showPass)} />
                         <InputGroup icon={Lock} name="confirmPassword" placeholder="Confirm" value={formData.confirmPassword} onChange={handleChange} isPass={true} show={showConfirmPass} toggle={() => setShowConfirmPass(!showConfirmPass)} />
                     </div>
 
-                    <button disabled={loading} className={`w-full text-white font-bold py-3.5 rounded-lg transition-all flex items-center justify-center gap-2 mt-6 shadow-lg ${formData.isSeller ? 'bg-[#e65100] hover:bg-[#bf360c]' : 'bg-[#2F3293] hover:bg-[#1a1c5e]'}`}>
+                    <button disabled={loading} className="w-full bg-[#2F3293] text-white font-bold py-3.5 rounded-lg hover:bg-[#1a1c5e] transition-all flex items-center justify-center gap-2 mt-6 shadow-lg">
                         {loading ? 'Processing...' : <>Register & Verify <ArrowRight size={18} /></>}
                     </button>
                 </form>
@@ -287,11 +251,11 @@ const AuthPage = () => {
           {/* VIEW 3: VERIFY REGISTRATION OTP */}
           {view === 'verify_reg_otp' && (
              <div className="animate-in slide-in-from-right-8 duration-300 text-center">
-                <div className="bg-green-50 w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-6 text-green-600"><Mail size={36}/></div>
+                <div className="bg-green-50 w-16 h-16 md:w-20 md:h-20 rounded-full flex items-center justify-center mx-auto mb-6 text-green-600"><Mail size={32} className="md:w-9 md:h-9"/></div>
                 <h3 className="text-2xl font-bold text-slate-800 mb-2">Check Your Email</h3>
                 <p className="text-gray-500 text-sm mb-8">We sent a verification code to <br/><span className="font-bold text-slate-800 text-base">{formData.email}</span></p>
                 <form onSubmit={handleVerifyRegister} className="space-y-6 max-w-xs mx-auto">
-                    <input name="otp" type="text" maxLength="4" placeholder="0000" required value={formData.otp} onChange={handleChange} className="w-full text-center text-4xl tracking-[15px] font-bold p-4 border-2 border-gray-200 rounded-2xl focus:border-[#2F3293] outline-none text-[#2F3293]" autoFocus />
+                    <input name="otp" type="text" maxLength="4" placeholder="0000" required value={formData.otp} onChange={handleChange} className="w-full text-center text-3xl md:text-4xl tracking-[15px] font-bold p-3 md:p-4 border-2 border-gray-200 rounded-2xl focus:border-[#2F3293] outline-none text-[#2F3293]" autoFocus />
                     <button disabled={loading} className="w-full bg-[#2F3293] text-white font-bold py-3.5 rounded-lg shadow-lg hover:bg-[#1a1c5e] transition-all">{loading ? 'Verifying...' : 'Verify OTP & Login'}</button>
                 </form>
                 <div className="mt-8 flex flex-col items-center gap-3">

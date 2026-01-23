@@ -17,7 +17,6 @@ const PostRequirement = () => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    console.log("Requirement Submitted:", formData);
     alert("Requirement Submitted Successfully!");
   };
 

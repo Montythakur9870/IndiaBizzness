@@ -12,8 +12,13 @@ import {
   Settings,
   X,
   LayoutDashboard,
-  Check
+  Check,
+  Crown
 } from "lucide-react";
+
+// --- AUTH & API IMPORTS (NEW) ---
+import { useAuth } from "../../context/AuthContext"; // User data access
+import { SERVER_URL } from "../../service/api"; // To form full image URL
 
 // --- IMAGES ---
 import Logo from "../../assets/indiabizzness.png";
@@ -21,6 +26,9 @@ import Logo from "../../assets/indiabizzness.png";
 const Header = () => {
   const location = useLocation();
   const navigate = useNavigate();
+  
+  // --- AUTH STATE (NEW) ---
+  const { user } = useAuth(); // Get current logged-in user
 
   // --- REFS & STATE ---
   const locationWrapperRef = useRef(null);
@@ -246,6 +254,15 @@ const Header = () => {
      }
   };
 
+  // --- HELPER: Get Profile Image URL ---
+  const getProfileImage = () => {
+    if (user && user.user_image) {
+        // Agar image URL complete hai (e.g. Google Login) toh wahi use karein, nahi to SERVER_URL lagayein
+        return user.user_image.startsWith('http') ? user.user_image : `${SERVER_URL}/${user.user_image}`;
+    }
+    return null;
+  };
+
   return (
     <>
       <div className="xl:hidden fixed top-0 left-0 right-0 z-[60] bg-white transition-all duration-300 shadow-sm">
@@ -260,19 +277,34 @@ const Header = () => {
           <div className="flex items-center gap-5">
             <div
               className="relative cursor-pointer"
-              onClick={() => navigate("/login")}
+              onClick={() => navigate(user ? "/dashboard/inquiries" : "/login")}
             >
               <MessageSquare size={22} className="text-gray-600" />
               <span className="absolute -top-1.5 -right-1.5 bg-red-500 text-white text-[9px] font-bold h-4 w-4 flex items-center justify-center rounded-full border border-white">
                 2
               </span>
             </div>
+            
+            {/* --- MOBILE HEADER USER ICON UPDATE --- */}
             <div
               className="cursor-pointer"
               onClick={() => setIsBottomSheetOpen(true)}
             >
-              <User size={24} className="text-[#2F3293]" />
+              {user ? (
+                  <div className="w-7 h-7 rounded-full overflow-hidden border border-[#2F3293]">
+                      {getProfileImage() ? (
+                          <img src={getProfileImage()} alt="Profile" className="w-full h-full object-cover" />
+                      ) : (
+                          <div className="w-full h-full bg-[#2F3293] flex items-center justify-center text-white text-[10px] font-bold">
+                              {user.name?.charAt(0).toUpperCase()}
+                          </div>
+                      )}
+                  </div>
+              ) : (
+                  <User size={24} className="text-[#2F3293]" />
+              )}
             </div>
+
           </div>
         </div>
         <div className="px-3 pb-3 pt-1 bg-white">
@@ -314,7 +346,18 @@ const Header = () => {
                 {headerLocation}
               </span>
             </div>
+            
             <div className="w-[1px] h-4 bg-gray-300"></div>
+
+            {/* --- NEW DESKTOP MEMBERSHIP LINK --- */}
+            <Link 
+                to="/membership" 
+                className="flex items-center gap-1.5 hover:text-orange-500 cursor-pointer transition font-bold text-[#2F3293]"
+            >
+              <Crown size={18} className="text-orange-500"/>
+              <span>Pricing</span>
+            </Link>
+
             <div ref={msgWrapperRef} className="relative">
               <button
                 onClick={() => setIsMsgOpen(!isMsgOpen)}
@@ -349,14 +392,16 @@ const Header = () => {
                       directly.
                     </p>
                     <button
-                      onClick={() => handleNavClick("/login")}
+                      onClick={() => handleNavClick(user ? "/dashboard/inquiries" : "/login")}
                       className="w-full bg-[#2F3293] text-white font-bold py-2.5 rounded-lg text-xs hover:bg-[#242775] transition shadow-md shadow-blue-900/10 mb-2"
                     >
-                      Login to Chat
+                      {user ? "View Messages" : "Login to Chat"}
                     </button>
-                    <button className="text-[#2F3293] text-xs font-bold hover:underline">
-                      Go to Messenger
-                    </button>
+                    {!user && (
+                        <button className="text-[#2F3293] text-xs font-bold hover:underline">
+                        Go to Messenger
+                        </button>
+                    )}
                   </div>
                 </div>
               )}
@@ -364,12 +409,33 @@ const Header = () => {
             <div className="flex items-center gap-1 hover:text-[#2F3293] cursor-pointer transition">
               <ShoppingCart size={18} /> <span>Cart</span>
             </div>
-            <button
-              onClick={() => navigate("/login")}
-              className="flex items-center gap-1 hover:text-[#2F3293] cursor-pointer transition focus:outline-none"
-            >
-              <User size={18} /> <span>Sign in</span>
-            </button>
+
+            {/* --- DESKTOP USER PROFILE UPDATE --- */}
+            {user ? (
+                <div 
+                    onClick={() => navigate("/dashboard/profile")}
+                    className="flex items-center gap-2 cursor-pointer hover:bg-gray-50 p-1.5 pr-3 rounded-full transition border border-transparent hover:border-gray-200"
+                >
+                    <div className="w-8 h-8 rounded-full overflow-hidden border border-gray-300">
+                        {getProfileImage() ? (
+                            <img src={getProfileImage()} alt="Profile" className="w-full h-full object-cover" />
+                        ) : (
+                            <div className="w-full h-full bg-[#2F3293] text-white flex items-center justify-center font-bold text-xs">
+                                {user.name?.charAt(0).toUpperCase()}
+                            </div>
+                        )}
+                    </div>
+                    <span className="text-sm font-semibold text-gray-700 max-w-[80px] truncate">{user.name.split(' ')[0]}</span>
+                </div>
+            ) : (
+                <button
+                onClick={() => navigate("/login")}
+                className="flex items-center gap-1 hover:text-[#2F3293] cursor-pointer transition focus:outline-none"
+                >
+                <User size={18} /> <span>Sign in</span>
+                </button>
+            )}
+
           </div>
         </div>
       </div>
@@ -507,13 +573,26 @@ const Header = () => {
             <div className="w-12 h-1.5 bg-gray-300 rounded-full cursor-pointer"></div>
           </div>
           <div className="p-5">
+            {/* --- MOBILE BOTTOM SHEET PROFILE UPDATE --- */}
             <div className="flex items-center gap-4 mb-6">
-              <div className="bg-gray-100 p-3 rounded-full">
-                <User size={32} className="text-gray-400" />
+              <div className="bg-gray-100 p-1 rounded-full border border-gray-200">
+                {user ? (
+                    <div className="w-12 h-12 rounded-full overflow-hidden">
+                        {getProfileImage() ? (
+                            <img src={getProfileImage()} alt="Profile" className="w-full h-full object-cover" />
+                        ) : (
+                            <div className="w-full h-full bg-[#2F3293] text-white flex items-center justify-center font-bold text-lg">
+                                {user.name?.charAt(0).toUpperCase()}
+                            </div>
+                        )}
+                    </div>
+                ) : (
+                    <User size={32} className="text-gray-400 m-2" />
+                )}
               </div>
-              <div>
+              <div className="flex-1">
                 <p className="text-sm text-gray-500">Welcome!</p>
-                <h3 className="text-xl font-bold text-gray-900">Guest User</h3>
+                <h3 className="text-xl font-bold text-gray-900 truncate">{user ? user.name : "Guest User"}</h3>
               </div>
               <button
                 onClick={() => setIsBottomSheetOpen(false)}
@@ -525,30 +604,40 @@ const Header = () => {
 
             <div className="space-y-1 mb-6">
               <div
-                onClick={() => handleNavClick("/login")}
+                onClick={() => handleNavClick(user ? "/dashboard" : "/login")}
                 className="flex items-center gap-4 p-3 hover:bg-gray-50 rounded-xl cursor-pointer"
               >
                 <LayoutDashboard className="text-gray-500" size={20} />
                 <span className="font-medium text-gray-700">Dashboard</span>
               </div>
               <div
-                onClick={() => handleNavClick("/login")}
+                onClick={() => handleNavClick(user ? "/dashboard/profile" : "/login")}
                 className="flex items-center gap-4 p-3 hover:bg-gray-50 rounded-xl cursor-pointer"
               >
                 <User className="text-gray-500" size={20} />
                 <span className="font-medium text-gray-700">Profile</span>
               </div>
               <div
-                onClick={() => handleNavClick("/login")}
+                onClick={() => handleNavClick(user ? "/dashboard/inquiries" : "/login")}
                 className="flex items-center gap-4 p-3 hover:bg-gray-50 rounded-xl cursor-pointer"
               >
                 <MessageSquare className="text-gray-500" size={20} />
                 <span className="font-medium text-gray-700">Inquiries</span>
               </div>
+
+              {/* --- NEW MOBILE MEMBERSHIP LINK --- */}
+              <div
+                onClick={() => handleNavClick("/membership")}
+                className="flex items-center gap-4 p-3 hover:bg-blue-50 rounded-xl cursor-pointer"
+              >
+                <Crown className="text-orange-500" size={20} />
+                <span className="font-bold text-[#2F3293]">Membership Plans</span>
+              </div>
+
             </div>
             <div className="bg-blue-50/50 p-4 rounded-xl border border-blue-100 mb-6">
               {!isEditingMobileLocation ? (
-                 // --- VIEW MODE ---
+                // --- VIEW MODE ---
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2 text-[#2F3293]">
                     <MapPin size={18} />
@@ -567,22 +656,22 @@ const Header = () => {
               ) : (
                 <div className="flex flex-col gap-3">
                     <div className="flex items-center gap-2 w-full bg-white border border-blue-200 rounded-lg px-3 py-2">
-                         <MapPin size={16} className="text-gray-400 shrink-0"/>
-                         <input 
+                          <MapPin size={16} className="text-gray-400 shrink-0"/>
+                          <input 
                             type="text" 
                             autoFocus
                             value={locationQuery}
                             onChange={(e) => setLocationQuery(e.target.value)}
                             className="flex-1 text-sm outline-none text-gray-700 font-medium bg-transparent"
                             placeholder="Enter City/Sector..."
-                         />
-                         {locationQuery && (
+                          />
+                          {locationQuery && (
                             <Check 
                                 size={18} 
                                 className="text-green-500 cursor-pointer" 
                                 onClick={handleMobileLocationSave}
                             />
-                         )}
+                          )}
                     </div>
                     {suggestions.length > 0 && locationQuery.length > 2 && (
                         <div className="bg-white rounded-lg border border-gray-100 overflow-hidden shadow-sm max-h-[150px] overflow-y-auto">
@@ -612,20 +701,23 @@ const Header = () => {
               )}
             </div>
 
-            <div className="grid grid-cols-2 gap-3 mb-4">
-              <button
-                onClick={() => handleNavClick("/login")}
-                className="bg-[#2F3293] text-white py-3 rounded-xl font-bold text-sm"
-              >
-                Login
-              </button>
-              <button
-                onClick={() => handleNavClick("/signup")}
-                className="bg-white border border-gray-300 text-gray-700 py-3 rounded-xl font-bold text-sm"
-              >
-                Sign Up
-              </button>
-            </div>
+            {/* Hide Login/Signup Buttons if User is Logged In */}
+            {!user && (
+                <div className="grid grid-cols-2 gap-3 mb-4">
+                <button
+                    onClick={() => handleNavClick("/login")}
+                    className="bg-[#2F3293] text-white py-3 rounded-xl font-bold text-sm"
+                >
+                    Login
+                </button>
+                <button
+                    onClick={() => handleNavClick("/signup")}
+                    className="bg-white border border-gray-300 text-gray-700 py-3 rounded-xl font-bold text-sm"
+                >
+                    Sign Up
+                </button>
+                </div>
+            )}
           </div>
         </div>
       </div>

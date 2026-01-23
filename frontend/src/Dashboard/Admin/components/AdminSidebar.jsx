@@ -2,7 +2,7 @@ import React from 'react';
 import { NavLink } from 'react-router-dom';
 import { 
   LayoutDashboard, Users, ListTree, Settings, LogOut, 
-  X, ShieldAlert, ChevronLeft, ChevronRight ,Layers
+  X, ShieldAlert, ChevronLeft, ChevronRight ,Layers, ChartLine
 } from 'lucide-react';
 
 const AdminSidebar = ({ isOpen, isCollapsed, toggleCollapse, onClose, logout }) => {
@@ -12,6 +12,7 @@ const AdminSidebar = ({ isOpen, isCollapsed, toggleCollapse, onClose, logout }) 
     { icon: Layers, label: 'Sub-Category Manager', path: '/admin/subcategories' },
     { icon: Users, label: 'Manage Users', path: '/admin/users' },
     { icon: ShieldAlert, label: 'Approvals', path: '/admin/approvals' },
+    { icon : ChartLine, label: 'Plans', path: '/admin/plans' },
     { icon: Settings, label: 'Settings', path: '/admin/settings' },
   ];
 

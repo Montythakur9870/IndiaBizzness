@@ -2,13 +2,17 @@ import React from 'react';
 import { NavLink } from 'react-router-dom';
 import { 
   LayoutDashboard, ShoppingBag, UserCircle, MessageSquare, 
-  PlusCircle, LogOut, X, ChevronLeft, ChevronRight 
+  PlusCircle, LogOut, X, ChevronLeft, ChevronRight, Crown 
 } from 'lucide-react';
 
 const UserSidebar = ({ isOpen, isCollapsed, toggleCollapse, onClose, logout, isSeller }) => {
   const menuItems = [
     { icon: LayoutDashboard, label: 'Dashboard', path: '/dashboard' },
     { icon: UserCircle, label: 'My Profile', path: '/dashboard/profile' },
+    
+    // --- NEW MEMBERSHIP TAB ---
+    { icon: Crown, label: 'My Membership', path: '/dashboard/membership' }, 
+    
     ...(isSeller ? [{ icon: ShoppingBag, label: 'My Products', path: '/dashboard/products' }] : []), 
     { icon: MessageSquare, label: isSeller ? 'Inquiries' : 'Requirements', path: '/dashboard/inquiries' },
   ];
@@ -38,7 +42,6 @@ const UserSidebar = ({ isOpen, isCollapsed, toggleCollapse, onClose, logout, isS
             </span>
           </div>
           
-          {/* Logo Icon when Collapsed */}
           {isCollapsed && (
              <div className="w-full flex justify-center font-bold text-blue-900 text-xl">I<span className="text-orange-500">B</span></div>
           )}
@@ -48,10 +51,9 @@ const UserSidebar = ({ isOpen, isCollapsed, toggleCollapse, onClose, logout, isS
           </button>
         </div>
 
-        {/* Quick Action (Post Requirement/Product) */}
+        {/* Quick Action */}
         <div className={`px-4 py-4 transition-all duration-300 ${isCollapsed ? 'px-2' : ''}`}>
            <NavLink 
-             // UPDATED LINK: Now points to the dashboard-internal route
              to={isSeller ? "/dashboard/add-product" : "/dashboard/post-requirement"} 
              className={`
                flex items-center justify-center gap-2 w-full bg-blue-600 text-white 
@@ -85,7 +87,7 @@ const UserSidebar = ({ isOpen, isCollapsed, toggleCollapse, onClose, logout, isS
                 {item.label}
               </span>
 
-              {/* Tooltip for Collapsed Mode */}
+              {/* Tooltip */}
               {isCollapsed && (
                 <div className="absolute left-full ml-4 px-3 py-1.5 bg-gray-800 text-white text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap z-50 pointer-events-none shadow-md">
                   {item.label}
@@ -97,8 +99,6 @@ const UserSidebar = ({ isOpen, isCollapsed, toggleCollapse, onClose, logout, isS
 
         {/* Footer Actions */}
         <div className="absolute bottom-0 w-full p-3 border-t border-gray-100 space-y-2 bg-gray-50/50">
-           
-           {/* Collapse Toggle (Desktop Only) */}
            <button 
              onClick={toggleCollapse}
              className="hidden lg:flex items-center justify-center w-full p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
