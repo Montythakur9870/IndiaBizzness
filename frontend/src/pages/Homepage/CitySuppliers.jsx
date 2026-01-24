@@ -1,75 +1,88 @@
-import React from 'react';
-
-const cities = [
-  { name: 'Delhi', img: 'https://www.indiabizzness.com/images/qutab-minar.jpg' },
-  { name: 'Mumbai', img: 'https://www.indiabizzness.com/images/railwasy-station-mumbai.jpg' },
-  { name: 'Bangalore', img: 'https://images.unsplash.com/photo-1596176530529-78163a4f7af2?auto=format&fit=crop&w=200&q=80' },
-  { name: 'Chennai', img: 'https://www.indiabizzness.com/images/chenni.jpg' },
-  { name: 'Hyderabad', img: 'https://www.indiabizzness.com/images/haderabad.jpg' },
-  { name: 'Kolkata', img: 'https://images.unsplash.com/photo-1558431382-27e303142255?auto=format&fit=crop&w=200&q=80' },
-  { name: 'Ahmedabad', img: 'https://www.indiabizzness.com/images/ahmedabad.jpg' },
-  { name: 'Pune', img: 'https://www.indiabizzness.com/images/pune.jpg' },
-  { name: 'Surat', img: 'https://images.unsplash.com/photo-1595658658481-d53d3f999875?auto=format&fit=crop&w=200&q=80' },
-  { name: 'Jaipur', img: 'https://images.unsplash.com/photo-1603262110263-fb0112e7cc33?auto=format&fit=crop&w=200&q=80' },
-];
-
+import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { getFeaturedCitiesApi, SERVER_URL } from '../../service/api'; 
 
 const CitySuppliers = () => {
+  const [cities, setCities] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    const fetchCities = async () => {
+      try {
+        // Use the API function from api.js
+        const res = await getFeaturedCitiesApi();
+        if (res.data.success) {
+            setCities(res.data.cities);
+        }
+      } catch (error) {
+        console.error("Error loading cities", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchCities();
+  }, []);
+
+  const handleCityClick = (cityName) => {
+      navigate(`/products?city=${encodeURIComponent(cityName)}`);
+  };
+
+  if (loading) return null; 
+  if (cities.length === 0) return null; 
+
   return (
-    <section className="py-10 bg-white border-b border-gray-100 relative z-10">
-      {/* max-w-full to allow spacing for 10 items */}
-      <div className="container mx-auto px-2 max-w-[1500px]">
+    <section className="py-8 bg-white border-b border-gray-100 relative z-10">
+      <div className="container mx-auto px-2 max-w-[1600px]">
         
         {/* --- Header --- */}
-        <div className="mb-8 px-2">
-          <h3 className="text-2xl font-extrabold text-slate-800 uppercase tracking-tight border-l-4 border-[#2F3293] pl-3">
-            City Wise Suppliers
+        <div className="mb-6 px-2">
+          <h3 className="text-xl md:text-2xl font-extrabold text-slate-800 uppercase tracking-tight border-l-4 border-[#2F3293] pl-3">
+            Top Business Hubs
           </h3>
-          <p className="text-slate-400 text-sm mt-1 ml-4">
-            Find verified sellers in top business hubs
-          </p>
         </div>
 
-        {/* --- 10 COLS FIXED GRID --- */}
+        {/* --- DYNAMIC GRID (Max 10 Items, Single Row on Large Screens) --- */}
         {/* Mobile: 2 cols
-            Tablet: 5 cols 
-            Large Desktop (xl): 10 cols (Sab ek line me) 
+            Tablet: 5 cols
+            Desktop (xl): 10 cols (All in one row)
         */}
         <div className="grid grid-cols-2 sm:grid-cols-5 xl:grid-cols-10 gap-3">
-          {cities.map((city, idx) => (
+          {cities.slice(0, 10).map((city) => (
             <div 
-              key={idx} 
+              key={city.id} 
+              onClick={() => handleCityClick(city.name)}
               className="
                 group relative
-                bg-white rounded-xl p-3
+                bg-white rounded-xl p-2
                 flex flex-col items-center justify-center
                 border border-gray-100
-                /* Normal Shadow */
-                shadow-[0_2px_10px_rgb(0,0,0,0.05)]
-                /* Hover Effects: Lift & Blue Glow */
-                hover:-translate-y-2
-                hover:shadow-[0_15px_30px_-5px_rgba(72,79,214,0.25)] 
-                hover:border-[#484fd6]/30
+                shadow-sm
+                hover:-translate-y-1
+                hover:shadow-md
+                hover:border-[#2F3293]/30
                 transition-all duration-300 ease-out cursor-pointer
+                h-[140px] /* Fixed height for uniformity */
               "
             >
               
-              {/* Image Circle (Pop Effect) */}
-              <div className="w-20 h-20 rounded-full p-1 border border-gray-200 group-hover:border-[#484fd6] group-hover:scale-110 transition-all duration-300 mb-3 bg-white shadow-sm">
+              {/* Image Circle (Always Colorful) */}
+              <div className="w-16 h-16 rounded-full p-0.5 border border-gray-100 group-hover:border-[#2F3293] group-hover:scale-110 transition-all duration-300 mb-2 bg-white shadow-inner overflow-hidden">
                 <img 
-                  src={city.img} 
+                  src={`${SERVER_URL}/${city.image}`} 
                   alt={city.name} 
-                  className="w-full h-full object-cover rounded-full grayscale group-hover:grayscale-0 transition-all duration-300" 
+                  onError={(e) => { e.target.src = "https://via.placeholder.com/150?text=City"; }} 
+                  className="w-full h-full object-cover rounded-full" 
                 />
               </div>
 
-              {/* City Name */}
-              <h4 className="text-sm font-bold text-slate-700 group-hover:text-[#484fd6] transition-colors text-center">
-                {city.name}
-              </h4>
-              
-              {/* Bottom Active Indicator Line */}
-              <div className="mt-2 w-0 h-0.5 bg-[#484fd6] rounded-full group-hover:w-8 transition-all duration-300"></div>
+              {/* City Name & Indicator */}
+              <div className="text-center w-full">
+                  <h4 className="text-xs md:text-sm font-bold text-slate-700 group-hover:text-[#2F3293] transition-colors truncate px-1">
+                    {city.name}
+                  </h4>
+                  <div className="mt-1.5 w-1 h-1 bg-gray-200 rounded-full mx-auto group-hover:w-6 group-hover:bg-[#2F3293] transition-all duration-300"></div>
+              </div>
 
             </div>
           ))}

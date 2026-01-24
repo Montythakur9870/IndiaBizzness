@@ -11,6 +11,7 @@ const categoryRoutes = require('./routes/categoryRoutes');
 const subCategoryRoutes = require('./routes/subCategoryRoutes');
 const userRoutes = require('./routes/userRoutes');
 const planRoutes = require('./routes/planRoutes');
+const cityRoutes = require('./routes/cityRoutes');
 
 const app = express();
 app.use(express.json());
@@ -30,6 +31,7 @@ app.use('/api/categories', categoryRoutes);
 app.use('/api/subcategories', subCategoryRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/plans', planRoutes);
+app.use('/api/cities', cityRoutes);
 
 // Test Route
 app.get('/', (req, res) => {

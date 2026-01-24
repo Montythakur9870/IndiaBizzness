@@ -49,15 +49,11 @@ const Footer = () => {
   useEffect(() => {
     const handleScroll = () => {
       const currentScrollY = window.scrollY;
-
-      // Threshold to prevent jitter on small movements
       if (Math.abs(currentScrollY - lastScrollY) < 10) return;
 
       if (currentScrollY > lastScrollY) {
-        // SCROLLING DOWN -> Show Text (Expand)
         setShowIconOnly(false);
       } else {
-        // SCROLLING UP -> Show Icon (Shrink)
         setShowIconOnly(true);
       }
       
@@ -82,8 +78,6 @@ const Footer = () => {
           PREMIUM FLOATING BUTTON (DESIGN UPGRADED)
       ========================================================= */}
       <div className="fixed bottom-8 right-6 z-[50] flex flex-col items-end gap-3 group">
-        
-        {/* Floating Tooltip Label (Visible on Hover) */}
         <div className={`
             absolute bottom-full mb-3 right-0 
             bg-slate-900 text-white text-[10px] font-bold px-3 py-1.5 rounded-lg 
@@ -152,10 +146,10 @@ const Footer = () => {
                   <div>
                     <span className="font-bold text-white block mb-1">Regd. & Admn. Office:</span>
                     <span className="text-slate-400 leading-relaxed">
-                      Vardhman International,<br/>
-                      D-252, Sushant Lok-II,<br/>
-                      Gurugram: 122011 (Haryana)<br/>
-                      India
+                      Vikshit ECom Pvt Ltd,<br/>
+                      D-252, Sushant Lok-II,Sector 56,<br/>
+                      Gurugram: 122011 (Haryana), India<br/>
+                      
                     </span>
                   </div>
                </div>
@@ -165,8 +159,8 @@ const Footer = () => {
                     <Mail size={18} />
                   </div>
                   <div className="flex flex-col">
-                    <a href="mailto:info@Indiabizzness.in" className="text-slate-400 hover:text-white transition-colors">info@Indiabizzness.in</a>
-                    <a href="mailto:Indiabizzness9@gmail.com" className="text-slate-400 hover:text-white transition-colors">Indiabizzness9@gmail.com</a>
+                    <a href="mailto:info@indiabizzness.in" className="text-slate-400 hover:text-white transition-colors">info@indiabizzness.in</a>
+                    <a href="mailto:indiabizzness@gmail.com" className="text-slate-400 hover:text-white transition-colors">indiabizzness@gmail.com</a>
                   </div>
                </div>
 

@@ -111,4 +111,16 @@ export const updateSubCategoryApi = (id, formData) =>
 
 export const deleteSubCategoryApi = (id) => API.delete(`/subcategories/delete/${id}`);
 
+// ==========================================
+//        CITY / LOCATION APIs (NEW)
+// ==========================================
+export const getFeaturedCitiesApi = () => API.get('/cities');
+export const addCityApi = (formData) => API.post('/cities/add', formData, {
+    headers: { "Content-Type": "multipart/form-data" }
+});
+export const updateCityApi = (id, formData) => API.put(`/cities/update/${id}`, formData, {
+    headers: { "Content-Type": "multipart/form-data" }
+});
+export const deleteCityApi = (id) => API.delete(`/cities/delete/${id}`);
+
 export default API;

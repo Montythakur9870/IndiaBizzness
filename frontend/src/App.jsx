@@ -36,6 +36,9 @@ import Inquiries from './Dashboard/User/pages/Inquiries';
 import DashboardPostRequirement from './Dashboard/User/pages/DashboardPostRequirement'; 
 import UserMembership from './Dashboard/User/pages/UserMembership';
 import MembershipPage from './pages/Membership/Membership';
+import CityManager from './Dashboard/Admin/pages/HomeCityManager/CityManager';
+import PrivacyPolicy from './pages/FooterLinks/PrivacyPolicy';
+import ReturnRefundPolicy from './pages/FooterLinks/ReturnPolicy';
 
 // --- PLACEHOLDER COMPONENTS ---
 const UserOverview = () => <div className="p-6"><h1>User Dashboard</h1><p>Welcome to your control panel.</p></div>;
@@ -88,6 +91,8 @@ const router = createBrowserRouter([
       { path: "/category/:categoryId/:subCategoryId", element: <ProductListing /> },
       { path: "/product/:productId", element: <ProductDetails /> },
       { path: "/membership", element: <MembershipPage /> },
+      { path: "/privacy-policy", element: <PrivacyPolicy /> },
+      { path: "/return-and-refund-policy", element: <ReturnRefundPolicy /> },
       { path: "*", element: <NotFound /> } 
     ],
   },
@@ -121,6 +126,7 @@ const router = createBrowserRouter([
       { path: "categories", element: <CategoryManager /> },
       { path: "subcategories", element: <SubCategoryManager /> },
       { path: "users", element: <UserManagement /> },
+      { path:"featured-cities", element: <CityManager /> },
       { path: "approvals", element: <div>Product Approvals Table</div> },
       { path: "settings", element: <div>Site Settings</div> },
       { path: "plans", element: <PlanManager /> },
