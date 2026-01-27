@@ -3,8 +3,10 @@ import { NavLink } from 'react-router-dom';
 import { 
   LayoutDashboard, Users, ListTree, Settings, LogOut, 
   X, ShieldAlert, ChevronLeft, ChevronRight ,Layers, ChartLine,
-  LocateIcon
+  LocateIcon,
+  File, 
 } from 'lucide-react';
+import { FiFileText } from 'react-icons/fi';
 
 const AdminSidebar = ({ isOpen, isCollapsed, toggleCollapse, onClose, logout }) => {
   const menuItems = [
@@ -12,8 +14,10 @@ const AdminSidebar = ({ isOpen, isCollapsed, toggleCollapse, onClose, logout }) 
     { icon: ListTree, label: 'Category Manager', path: '/admin/categories' },
     { icon: Layers, label: 'Sub-Category Manager', path: '/admin/subcategories' },
     { icon: Users, label: 'Manage Users', path: '/admin/users' },
+    { icon: Layers, label: 'Product Manager', path: '/admin/products' },
     { icon: ShieldAlert, label: 'Approvals', path: '/admin/approvals' },
     { icon : ChartLine, label: 'Plans', path: '/admin/plans' },
+    { icon : FiFileText, label: 'Footer Links', path:'/admin/footer-links' },
     { icon : LocateIcon , label: 'Featured Cities', path: '/admin/featured-cities' },
     { icon: Settings, label: 'Settings', path: '/admin/settings' },
   ];

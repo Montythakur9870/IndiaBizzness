@@ -33,6 +33,7 @@ const AuthPage = () => {
   const navigate = useNavigate();
   const location = useLocation();
   
+  // These functions come from your AuthContext (which calls the backend APIs)
   const { 
       login, registerStep1, verifyAndRegister, resendOtp,
       sendForgotOtp, verifyForgotOtp, resetPassword 
@@ -52,15 +53,23 @@ const AuthPage = () => {
   const [showPass, setShowPass] = useState(false);
   const [showConfirmPass, setShowConfirmPass] = useState(false);
 
-  // --- FORM DATA STATE ---
+  // --- FORM DATA STATE (Updated to include reset password fields) ---
   const [formData, setFormData] = useState({
-    name: '', email: '', phone: '', password: '', confirmPassword: '', otp: ''
+    name: '', 
+    email: '', 
+    phone: '', 
+    password: '', 
+    confirmPassword: '', 
+    otp: '',
+    newPassword: '',         // Added for Reset Flow
+    confirmNewPassword: ''   // Added for Reset Flow
   });
 
   const handleChange = (e) => {
     setFormData(prev => ({ ...prev, [e.target.name]: e.target.value }));
   };
 
+  // Timer Logic for OTP
   useEffect(() => {
       let interval;
       if (timer > 0) {
@@ -76,11 +85,12 @@ const AuthPage = () => {
     e.preventDefault();
     setLoading(true);
     
-    // Login API Call
+    // API Call: login(email, password)
     const user = await login(formData.email, formData.password);
     setLoading(false);
 
     if (user) {
+        // Redirect based on Role (Backend sends user.role)
         if (user.role === 'admin') {
             navigate('/admin', { replace: true });
         } else {
@@ -98,8 +108,15 @@ const AuthPage = () => {
     }
     
     setLoading(true);
-    const success = await registerStep1(formData);
+    // API Call: registerStep1({ name, email, phone, password })
+    const success = await registerStep1({
+        name: formData.name,
+        email: formData.email,
+        phone: formData.phone,
+        password: formData.password
+    });
     setLoading(false);
+
     if (success) {
         setFormData(prev => ({ ...prev, otp: '' })); 
         setView('verify_reg_otp');
@@ -110,6 +127,7 @@ const AuthPage = () => {
   const handleVerifyRegister = async (e) => {
       e.preventDefault();
       setLoading(true);
+      // API Call: verifyAndRegister(email, otp)
       const user = await verifyAndRegister(formData.email, formData.otp.trim());
       setLoading(false);
       
@@ -122,6 +140,7 @@ const AuthPage = () => {
   const handleForgotSend = async (e) => {
       e.preventDefault();
       setLoading(true);
+      // API Call: sendForgotOtp(email)
       const success = await sendForgotOtp(formData.email);
       setLoading(false);
       if(success) {
@@ -136,6 +155,7 @@ const AuthPage = () => {
       if(!formData.otp || formData.otp.length < 4) return toast.error("Enter valid OTP");
 
       setLoading(true);
+      // API Call: verifyForgotOtp(email, otp)
       const success = await verifyForgotOtp(formData.email, formData.otp.trim());
       setLoading(false);
       if(success) setView('forgot_new_pass');
@@ -146,15 +166,22 @@ const AuthPage = () => {
       if(formData.newPassword !== formData.confirmNewPassword) return toast.error("Passwords mismatch!");
       
       setLoading(true);
+      // API Call: resetPassword(email, newPassword)
       const success = await resetPassword(formData.email, formData.newPassword);
       setLoading(false);
-      if(success) setView('login');
+      if(success) {
+        setView('login');
+        // Clear sensitive fields
+        setFormData(prev => ({ ...prev, password: '', confirmPassword: '', newPassword: '', confirmNewPassword: '' }));
+      }
   };
 
+  // --- RESEND OTP LOGIC ---
   const handleResend = async (type) => {
       if(timer > 0) return;
       setLoading(true);
       setFormData(prev => ({ ...prev, otp: '' }));
+      // API Call: resendOtp(email, type) -> type is 'register' or 'forgot'
       const success = await resendOtp(formData.email, type); 
       setLoading(false);
       if(success) startTimer();
@@ -164,10 +191,10 @@ const AuthPage = () => {
     <div className="min-h-screen w-full flex items-center justify-center bg-gray-100 p-4 relative font-sans">
       <div className="absolute inset-0 bg-[#2F3293]/5 z-0"></div>
       
-      {/* Main Container: Flex-col on mobile, Flex-row on desktop */}
+      {/* Main Container */}
       <div className="bg-white w-full max-w-[1000px] rounded-2xl shadow-2xl overflow-hidden flex flex-col md:flex-row relative z-10 min-h-[500px] md:min-h-[600px] animate-in zoom-in-95 duration-500">
         
-        {/* Mobile: Top Navigation Bar */}
+        {/* Mobile Nav */}
         <div className="absolute top-0 left-0 w-full flex justify-between items-center p-4 z-20 md:hidden bg-white/90 backdrop-blur-sm border-b border-gray-100">
              <button onClick={() => navigate('/')} className="text-gray-500 hover:text-[#2F3293] flex items-center gap-1 text-sm font-medium">
                 <ArrowLeft size={18} /> Home
@@ -177,7 +204,7 @@ const AuthPage = () => {
              </button>
         </div>
 
-        {/* Desktop: Absolute Buttons */}
+        {/* Desktop Nav */}
         <button onClick={() => navigate('/')} className="hidden md:flex absolute top-6 left-6 z-20 items-center gap-2 text-gray-500 hover:text-[#2F3293] transition-colors font-medium text-sm bg-white/80 px-3 py-1.5 rounded-full backdrop-blur-sm border border-gray-100 shadow-sm">
             <Home size={16} /> <span>Back to Home</span>
         </button>
@@ -185,7 +212,7 @@ const AuthPage = () => {
             <X size={20} />
         </button>
 
-        {/* --- LEFT SIDE (Banner - Hidden on Mobile) --- */}
+        {/* --- LEFT SIDE (Banner) --- */}
         <div className="hidden md:flex w-5/12 p-10 flex-col justify-between text-white relative bg-[#2F3293]">
             <div className="absolute inset-0 bg-gradient-to-br from-[#2F3293] to-[#1a1c5e]"></div>
             <div className="relative z-10 mt-16">
@@ -205,7 +232,7 @@ const AuthPage = () => {
             <div className="relative z-10 text-[11px] text-blue-200/60 text-center mt-8">&copy; 2026 IndiaBizzness. All Rights Reserved.</div>
         </div>
 
-        {/* --- RIGHT SIDE (Forms - Full Width on Mobile) --- */}
+        {/* --- RIGHT SIDE (Forms) --- */}
         <div className="w-full md:w-7/12 p-6 pt-16 md:p-12 bg-white relative flex flex-col justify-center overflow-y-auto max-h-[90vh] md:max-h-full custom-scrollbar">
           
           {/* VIEW 1: LOGIN */}

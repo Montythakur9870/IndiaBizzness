@@ -174,7 +174,7 @@ const DashboardPostRequirement = () => {
               <h4 className="font-bold text-gray-800">Need Help?</h4>
               <p className="text-xs text-gray-500 mt-1 mb-3">Our support team is here to assist you.</p>
               <a href="tel:+919876543210" className="text-lg font-bold text-[#2F3293] hover:underline">
-                 +91 98765 43210
+                 +91-8750 052 475
               </a>
            </div>
         </div>

@@ -3,19 +3,17 @@ const router = express.Router();
 const upload = require('../middleware/uploadMiddleware');
 const controller = require('../controllers/subCategoryController');
 
-// --- READ ROUTES ---
-router.get('/all', controller.getAllSubCategories);
-router.get('/get/:id', controller.getSubCategoryById);
-router.get('/slug/:slug', controller.getSubCategoryBySlug);
-
-// --- FILE UPLOAD CONFIG ---
-// Allow uploading 'image' (Icon) and 'banner' in the same request
+// --- MULTER CONFIG ---
 const cpUpload = upload.fields([
     { name: 'image', maxCount: 1 }, 
     { name: 'banner', maxCount: 1 }
 ]);
 
-// --- WRITE ROUTES ---
+// --- ROUTES ---
+router.get('/all', controller.getAllSubCategories);
+router.get('/get/:id', controller.getSubCategoryById);
+// router.get('/slug/:slug', controller.getSubCategoryBySlug); // Agar controller me slug function hai to uncomment karein
+
 router.post('/add', cpUpload, controller.createSubCategory);
 router.put('/update/:id', cpUpload, controller.updateSubCategory);
 router.delete('/delete/:id', controller.deleteSubCategory);

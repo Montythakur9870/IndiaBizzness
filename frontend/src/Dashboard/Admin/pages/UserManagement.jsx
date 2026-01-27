@@ -1,9 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { Search, RefreshCcw, Trash2, Edit, ChevronLeft, ChevronRight, CheckCircle, XCircle, Eye, Building, Mail, Phone, MapPin, Calendar, CreditCard } from 'lucide-react';
+import { Search, RefreshCcw, Trash2, Edit, ChevronLeft, ChevronRight, CheckCircle, XCircle, Eye, Building, Mail, Phone, MapPin, Calendar, CreditCard, LogIn } from 'lucide-react';
 import { toast } from 'react-hot-toast';
-import { getAllUsersApi, deleteUserApi, updateUserApi } from '../../../service/api';
+import { useNavigate } from 'react-router-dom'; // Import useNavigate
+// Import impersonateUserApi
+import { getAllUsersApi, deleteUserApi, updateUserApi, impersonateUserApi } from '../../../service/api';
 
 const UserManagement = () => {
+  const navigate = useNavigate(); // Initialize hook
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState('');
@@ -13,7 +16,7 @@ const UserManagement = () => {
 
   // Modal States
   const [editingUser, setEditingUser] = useState(null);
-  const [viewingUser, setViewingUser] = useState(null); // New state for viewing details
+  const [viewingUser, setViewingUser] = useState(null); 
 
   const fetchUsers = async () => {
     setLoading(true);
@@ -51,6 +54,34 @@ const UserManagement = () => {
           setEditingUser(null);
           fetchUsers();
       } catch (e) { toast.error("Update failed"); }
+  };
+
+  // --- NEW: Login as User Handler ---
+  const handleLoginAsUser = async (user) => {
+      if (!window.confirm(`Are you sure you want to login as ${user.name}?`)) return;
+
+      try {
+          const res = await impersonateUserApi(user.id);
+          
+          if (res.data.success) {
+              // 1. Save Admin Token for later
+              const currentToken = localStorage.getItem('token');
+              localStorage.setItem('adminToken', currentToken);
+              
+              // 2. Set User Token
+              localStorage.setItem('token', res.data.token);
+              
+              // 3. Success Message & Redirect
+              toast.success(`Logged in as ${user.name}`);
+              
+              // 4. Force Reload/Redirect to Dashboard
+              // Using window.location.href ensures a full reload to clear any admin state in memory
+              window.location.href = '/dashboard'; 
+          }
+      } catch (error) {
+          console.error(error);
+          toast.error(error.response?.data?.message || "Impersonation Failed");
+      }
   };
 
   return (
@@ -127,7 +158,6 @@ const UserManagement = () => {
                                     </div>
                                 </td>
                                 <td className="px-6 py-4">
-                                    {/* Display Active Plan Name */}
                                     <span className={`px-3 py-1 rounded-lg text-xs font-bold border ${
                                         !user.plan_name || user.plan_name === 'Free' ? 'bg-gray-100 text-gray-600 border-gray-200' :
                                         user.plan_name === 'Standard' ? 'bg-purple-100 text-purple-700 border-purple-200' :
@@ -147,6 +177,15 @@ const UserManagement = () => {
                                 </td>
                                 <td className="px-6 py-4">
                                     <div className="flex items-center justify-center gap-2">
+                                        {/* --- LOGIN AS USER BUTTON --- */}
+                                        <button 
+                                            onClick={() => handleLoginAsUser(user)}
+                                            className="p-2 text-purple-600 hover:bg-purple-50 rounded-lg transition-colors tooltip"
+                                            title="Login as User"
+                                        >
+                                            <LogIn size={18} />
+                                        </button>
+
                                         <button onClick={()=>setViewingUser(user)} className="p-2 text-gray-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors" title="View Details">
                                             <Eye size={18}/>
                                         </button>
@@ -174,7 +213,7 @@ const UserManagement = () => {
             </div>
         </div>
 
-        {/* --- 1. VIEW USER DETAILS MODAL --- */}
+        {/* ... (Keep your existing Modals: viewingUser and editingUser code remains same) ... */}
         {viewingUser && (
             <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 backdrop-blur-sm animate-in fade-in duration-200">
                 <div className="bg-white w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">

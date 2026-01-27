@@ -228,7 +228,7 @@ const Footer = () => {
           <div>
              <h4 className="text-white font-bold text-lg mb-6 uppercase tracking-wider border-b-2 border-[#ff6a00] inline-block pb-1">Our Policies</h4>
              <ul className="space-y-3 text-sm">
-             {['Terms & Conditions', 'Return & Refund Policy', 'Shipping & Delivery', 'Privacy Policy'].map((item) => (
+             {['Terms & Conditions', 'Return & Refund Policy','Advertise With Us', 'Shipping & Delivery', 'Privacy Policy'].map((item) => (
                <li key={item}>
                    <Link 
                      to={getPath(item)} 

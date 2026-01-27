@@ -5,15 +5,12 @@ const { protect } = require('../middleware/authMiddleware');
 const upload = require('../middleware/uploadMiddleware'); 
 
 // --- ADMIN ROUTES ---
-router.get('/all', userController.getAllUsers); 
-router.delete('/delete/:id', userController.deleteUser);
+router.get('/all', protect, userController.getAllUsers); 
+router.delete('/delete/:id', protect, userController.deleteUser);
 
 // --- USER DASHBOARD ROUTES ---
-
-// 1. Get Profile (Data fetch karne ke liye)
 router.get('/profile', protect, userController.getMyProfile);
 
-// 2. Update Profile (Data save karne ke liye)
 router.put(
     '/update-profile', 
     protect, 
@@ -21,7 +18,6 @@ router.put(
     userController.updateUserProfile
 );
 
-// 3. Upgrade Plan (Membership khareedne ke liye)
 router.post('/upgrade-plan', protect, userController.upgradeMembership);
 
 module.exports = router;
