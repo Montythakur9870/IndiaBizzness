@@ -4,7 +4,8 @@ import {
   LayoutDashboard, Users, ListTree, Settings, LogOut, 
   X, ShieldAlert, ChevronLeft, ChevronRight ,Layers, ChartLine,
   LocateIcon,
-  File, 
+  File,
+  LucideAxis3D, 
 } from 'lucide-react';
 import { FiFileText } from 'react-icons/fi';
 
@@ -16,6 +17,7 @@ const AdminSidebar = ({ isOpen, isCollapsed, toggleCollapse, onClose, logout }) 
     { icon: Users, label: 'Manage Users', path: '/admin/users' },
     { icon: Layers, label: 'Product Manager', path: '/admin/products' },
     { icon: ShieldAlert, label: 'Approvals', path: '/admin/approvals' },
+    { icon: LucideAxis3D, label: 'Leads', path: '/admin/leads' },
     { icon : ChartLine, label: 'Plans', path: '/admin/plans' },
     { icon : FiFileText, label: 'Footer Links', path:'/admin/footer-links' },
     { icon : LocateIcon , label: 'Featured Cities', path: '/admin/featured-cities' },

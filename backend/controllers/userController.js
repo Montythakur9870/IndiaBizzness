@@ -1,5 +1,5 @@
 const User = require('../models/userModel');
-const Plan = require('../models/planModel'); // Ensure Plan model exists if upgrading
+const db = require('../config/db');
 
 // --- 1. GET ALL USERS (Admin) ---
 exports.getAllUsers = async (req, res) => {
@@ -23,49 +23,54 @@ exports.getAllUsers = async (req, res) => {
     }
 };
 
-// --- 2. GET MY PROFILE ---
 exports.getMyProfile = async (req, res) => {
     try {
-        // Model ka findById 'registration_id' accept karta hai jo req.user.id me hai
         const user = await User.findById(req.user.id);
-        
-        if (!user) {
-            return res.status(404).json({ success: false, message: "User not found" });
-        }
-
-        // Model already fields ko alias (id, phone) kar chuka hai, sensitive data removed hai
+        if (!user) return res.status(404).json({ success: false, message: "User not found" });
         res.json({ success: true, user });
-    } catch (error) {
-        console.error("Get Profile Error:", error);
-        res.status(500).json({ success: false, message: "Server Error" });
-    }
+    } catch (error) { console.error(error); res.status(500).json({ success: false, message: "Server Error" }); }
 };
 
-// --- 3. UPDATE PROFILE ---
+// ✅ UPDATE PROFILE (Updated Mapping)
 exports.updateUserProfile = async (req, res) => {
     try {
         const userId = req.user.id;
         const body = req.body;
 
-        // Frontend body data ko DB format me convert karne ke liye object banayein
         const dbData = {
             name: body.fullName,
             phone: body.mobileNumber,
+            alt_phone: body.alternativeNumber,
+            alt_email: body.alternateEmailId,
+            
             company_name: body.companyName,
             gst_number: body.gstNumber,
+            business_category: body.businessCategory,
             website: body.website,
-            description: body.description,
+            main_products: body.mainProducts,
+            
+            description: body.description, // ✅ Now maps to 'description' column
+            // date: body.date,            // Include if you want to update 'record_date'
+            
+            address: body.address,
+            city: body.city,     
+            state: body.state,   
             country: body.country,
-            state: body.state,
-            city: body.city,
             pincode: body.pinCode,
-            address: body.address, 
+
+            office_address: body.officeAddress,
+            office_city: body.officeCity,
+            office_state: body.officeState,
+            office_pincode: body.officePinCode
         };
 
+        if (req.files && req.files['userImage']) {
+            dbData.image = req.files['userImage'][0].path.replace(/\\/g, "/"); 
+        }
+
         await User.updateProfile(userId, dbData);
-        
         const updatedUser = await User.findById(userId);
-        res.json({ success: true, message: "Profile Updated", user: updatedUser });
+        res.json({ success: true, message: "Profile Updated Successfully", user: updatedUser });
 
     } catch (error) {
         console.error("Update Profile Error:", error);
@@ -73,7 +78,6 @@ exports.updateUserProfile = async (req, res) => {
     }
 };
 
-// --- 4. DELETE USER ---
 exports.deleteUser = async (req, res) => {
     try {
         const { id } = req.params;
@@ -89,18 +93,46 @@ exports.upgradeMembership = async (req, res) => {
     try {
         const userId = req.user.id; 
         const { planId } = req.body; 
-
-        await User.assignPlan(userId, planId);
+        const [planRows] = await db.query('SELECT * FROM plans WHERE id = ?', [planId]);
+        
+        if (planRows.length === 0) {
+            return res.status(404).json({ success: false, message: "Plan not found" });
+        }
+        
+        const plan = planRows[0];
+        const durationDays = plan.duration_days || 30;
+        const expiryDate = new Date();
+        expiryDate.setDate(expiryDate.getDate() + durationDays);
+        await User.assignPlan(userId, planId, expiryDate);
+        
         const updatedUser = await User.findById(userId);
 
         res.json({ 
             success: true, 
-            message: `Membership upgraded`,
+            message: `Membership upgraded to ${plan.tier}`,
             user: updatedUser 
         });
 
     } catch (error) {
         console.error("Upgrade Error:", error);
         res.status(500).json({ success: false, message: "Upgrade Failed" });
+    }
+};
+
+// ✅ GET SINGLE USER BY ID (Admin)
+// ✅ GET SINGLE USER BY ID (For Admin to view Seller Details)
+exports.getUserById = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const user = await User.findById(id); // This uses your existing model method
+
+        if (!user) {
+            return res.status(404).json({ success: false, message: "User not found" });
+        }
+
+        res.status(200).json({ success: true, user });
+    } catch (error) {
+        console.error("Get User Error:", error);
+        res.status(500).json({ success: false, message: "Server Error" });
     }
 };

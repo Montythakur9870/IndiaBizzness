@@ -1,307 +1,239 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react'; 
+import { useNavigate } from 'react-router-dom';
 import { 
-  TrendingUp, Users, Eye, MousePointer, Calendar, Filter, ArrowUp, ArrowDown, Activity 
+  Users, ShoppingBag, MessageCircle, ShieldCheck, 
+  Handshake, ChevronRight, Activity, 
+  Layers, GitBranch, Star, MessageSquareWarning, 
+  Image as ImageIcon, Mail, BarChart3, Plus, Bell, Clock 
 } from 'lucide-react';
+
 import { 
-  AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend 
-} from 'recharts';
-import { getDashboardStats } from '../../../service/api'; 
+  getDashboardStats, 
+  getAllUsersApi, 
+  getAllProductsAdminApi, 
+  getAllLeadsAdminApi, 
+  getAllPlansAdminApi, 
+  getAllChannelPartnersApi, 
+  getCategories, 
+  getSubCategories, 
+  getBannersApi, 
+  FeedbackService, 
+  ComplaintService,
+  EnquiryService,
+  trackWebsiteVisit 
+} from '../../../service/api'; 
+
+let hasTrackedThisSession = false;
 
 const AdminOverview = () => {
-  const [filter, setFilter] = useState('week'); // options: 'day', 'week', 'month', 'year'
+  const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   
-  // State for data
-  const [statsData, setStatsData] = useState({
-    totalVisits: 0,
-    uniqueVisitors: 0,
-    dailyVisits: 0,
-    conversionRate: 2.4,
-    graphData: []
+  const [counts, setCounts] = useState({
+    products: 0, users: 0, enquiries: 0, plans: 0, 
+    partners: 0, categories: 0, subCategories: 0, 
+    feedback: 0, complaints: 0, banners: 0,
+    contactInquiries: 0,
+    websiteVisits: 0
   });
 
-  // --- Mock Function to Simulate Graph Data Change based on Filter ---
-  // (In real scenario, pass 'filter' to your API)
-  const fetchGraphData = (selectedFilter) => {
-    // Note: Replace this logic with actual API call: await getDashboardStats(selectedFilter)
-    const baseData = [
-      { name: 'Mon', Visits: 4000, Unique: 2400 },
-      { name: 'Tue', Visits: 3000, Unique: 1398 },
-      { name: 'Wed', Visits: 2000, Unique: 9800 },
-      { name: 'Thu', Visits: 2780, Unique: 3908 },
-      { name: 'Fri', Visits: 1890, Unique: 4800 },
-      { name: 'Sat', Visits: 2390, Unique: 3800 },
-      { name: 'Sun', Visits: 3490, Unique: 4300 },
-    ];
-    
-    // Simulating data changes for effect
-    return baseData.map(item => ({
-        ...item,
-        Visits: selectedFilter === 'day' ? Math.random() * 500 : item.Visits * (selectedFilter === 'month' ? 4 : 1),
-        Unique: selectedFilter === 'day' ? Math.random() * 300 : item.Unique * (selectedFilter === 'month' ? 4 : 1)
-    }));
-  };
+  const [recentActivity, setRecentActivity] = useState([]);
 
   useEffect(() => {
-    const fetchData = async () => {
-      setLoading(true);
-      try {
-        // Pass filter to API if your backend supports it: getDashboardStats(filter)
-        const res = await getDashboardStats();
-        
-        // Simulating graph update based on filter locally
-        const dynamicGraph = fetchGraphData(filter);
-
-        setStatsData({
-            ...res.data,
-            graphData: dynamicGraph // Overriding with dynamic data for demo
-        });
-      } catch (error) {
-        console.error("Stats Error:", error);
-      } finally {
-        setTimeout(() => setLoading(false), 500); // Small delay for animation
+      if (!hasTrackedThisSession) {
+          trackWebsiteVisit().catch(err => console.error("Tracking Error:", err));
+          hasTrackedThisSession = true;
       }
+  }, []);
+
+  useEffect(() => {
+    const fetchAllDashboardData = async () => {
+      setLoading(true);
+      
+      const safeFetch = async (apiCall) => {
+        try {
+          const res = await apiCall;
+          return res.data;
+        } catch (err) { return null; }
+      };
+
+      const statsRes = await safeFetch(getDashboardStats('week')); 
+
+      const [
+        usersRes, productsRes, leadsRes, plansRes, 
+        partnersRes, catRes, subRes, feedRes, compRes, bannerRes, contactRes
+      ] = await Promise.all([
+        safeFetch(getAllUsersApi(1, '', '')),
+        safeFetch(getAllProductsAdminApi(1, 1)),
+        safeFetch(getAllLeadsAdminApi()),
+        safeFetch(getAllPlansAdminApi()),
+        safeFetch(getAllChannelPartnersApi()),
+        safeFetch(getCategories(1, '', 1)),
+        safeFetch(getSubCategories(1, '', '', 1)),
+        safeFetch(FeedbackService.getAll({})),
+        safeFetch(ComplaintService.getAll({})),
+        safeFetch(getBannersApi()),
+        safeFetch(EnquiryService.getAllContacts())
+      ]);
+
+      setCounts({
+        users: usersRes?.pagination?.totalItems || usersRes?.total || 0,
+        products: productsRes?.total || productsRes?.pagination?.totalProducts || 0,
+        enquiries: leadsRes?.total || leadsRes?.leads?.length || 0,
+        plans: plansRes?.plans?.length || 0,
+        partners: partnersRes?.partners?.length || 0,
+        categories: catRes?.pagination?.totalRecords || catRes?.total || 0,
+        subCategories: subRes?.pagination?.totalRecords || subRes?.total || 0,
+        feedback: feedRes?.data?.length || 0,
+        complaints: compRes?.data?.length || 0,
+        banners: bannerRes?.banners?.length || 0,
+        contactInquiries: contactRes?.data?.length || 0,
+        websiteVisits: statsRes?.totalVisits || 0 
+      });
+
+      // Mocking Recent Activity from Users & Enquiries for display
+      const latestUsers = (usersRes?.users || []).slice(0, 3).map(u => ({
+          type: 'User', msg: `New user ${u.name} registered`, time: u.created_date || new Date()
+      }));
+      const latestLeads = (leadsRes?.leads || []).slice(0, 2).map(l => ({
+          type: 'Lead', msg: `New inquiry from ${l.sender_name}`, time: l.created_date || new Date()
+      }));
+      
+      setRecentActivity([...latestUsers, ...latestLeads].sort((a,b) => new Date(b.time) - new Date(a.time)));
+
+      setLoading(false);
     };
-    fetchData();
-  }, [filter]);
 
-  // --- Configuration for Cards ---
-  const cards = [
-    { 
-        title: 'Total Visits', 
-        value: statsData.totalVisits.toLocaleString(), 
-        icon: Eye, 
-        gradient: 'from-blue-500 to-blue-600', 
-        shadow: 'shadow-blue-200',
-        trend: '+12.5%', 
-        isUp: true 
-    },
-    { 
-        title: 'Unique Visitors', 
-        value: statsData.uniqueVisitors.toLocaleString(), 
-        icon: Users, 
-        gradient: 'from-purple-500 to-purple-600', 
-        shadow: 'shadow-purple-200',
-        trend: '+8.2%', 
-        isUp: true 
-    },
-    { 
-        title: 'Realtime Traffic', 
-        value: statsData.dailyVisits.toLocaleString(), 
-        icon: Activity, 
-        gradient: 'from-emerald-500 to-emerald-600', 
-        shadow: 'shadow-emerald-200',
-        trend: '-2.4%', 
-        isUp: false 
-    },
-    { 
-        title: 'Conversion Rate', 
-        value: `${statsData.conversionRate}%`, 
-        icon: MousePointer, 
-        gradient: 'from-orange-500 to-orange-600', 
-        shadow: 'shadow-orange-200',
-        trend: '+4.1%', 
-        isUp: true 
-    },
+    fetchAllDashboardData();
+  }, []);
+
+  const modules = [
+    { title: 'Products', count: counts.products, path: '/admin/products', icon: ShoppingBag, color: 'text-blue-600', bg: 'bg-blue-50', border: 'border-blue-100' },
+    { title: 'Users', count: counts.users, path: '/admin/users', icon: Users, color: 'text-emerald-600', bg: 'bg-emerald-50', border: 'border-emerald-100' },
+    { title: 'Buy Leads', count: counts.enquiries, path: '/admin/leads', icon: MessageCircle, color: 'text-orange-600', bg: 'bg-orange-50', border: 'border-orange-100' },
+    { title: 'Contact Form', count: counts.contactInquiries, path: '/admin/contact-inquiries', icon: Mail, color: 'text-cyan-600', bg: 'bg-cyan-50', border: 'border-cyan-100' },
+    { title: 'Website Traffic', count: counts.websiteVisits, path: '/admin/analytics', icon: BarChart3, color: 'text-sky-600', bg: 'bg-sky-50', border: 'border-sky-100' },
+    { title: 'Banners', count: counts.banners, path: '/admin/banners', icon: ImageIcon, color: 'text-rose-600', bg: 'bg-rose-50', border: 'border-rose-100' },
+    { title: 'Plans', count: counts.plans, path: '/admin/plans', icon: ShieldCheck, color: 'text-purple-600', bg: 'bg-purple-50', border: 'border-purple-100' },
+    { title: 'Partners', count: counts.partners, path: '/admin/channel-partners', icon: Handshake, color: 'text-pink-600', bg: 'bg-pink-50', border: 'border-pink-100' },
+    { title: 'Categories', count: counts.categories, path: '/admin/categories', icon: Layers, color: 'text-indigo-600', bg: 'bg-indigo-50', border: 'border-indigo-100' },
+    { title: 'Sub-Cats', count: counts.subCategories, path: '/admin/subcategories', icon: GitBranch, color: 'text-teal-600', bg: 'bg-teal-50', border: 'border-teal-100' },
+    { title: 'Feedback', count: counts.feedback, path: '/admin/footer-links', icon: Star, color: 'text-yellow-600', bg: 'bg-yellow-50', border: 'border-yellow-100' },
+    { title: 'Complaints', count: counts.complaints, path: '/admin/footer-links', icon: MessageSquareWarning, color: 'text-red-600', bg: 'bg-red-50', border: 'border-red-100' },
   ];
 
-  // --- Filter Options ---
-  const filters = [
-    { label: '24 Hours', value: 'day' },
-    { label: '7 Days', value: 'week' },
-    { label: '30 Days', value: 'month' },
-    { label: '12 Months', value: 'year' },
+  const quickActions = [
+      { label: 'Add Product', path: '/admin/products/add', icon: Plus, color: 'bg-blue-600' },
+      { label: 'Add Banner', path: '/admin/banners', icon: ImageIcon, color: 'bg-rose-600' },
+      { label: 'Check Leads', path: '/admin/leads', icon: MessageCircle, color: 'bg-orange-500' },
   ];
-
-  if (loading) return (
-    <div className="flex h-[60vh] items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-[#2F3293]"></div>
-    </div>
-  );
 
   return (
-    <div className="max-w-[1600px] mx-auto pb-10 animate-in fade-in zoom-in-95 duration-500">
+    <div className="p-6 md:p-10 max-w-[1600px] mx-auto space-y-10 animate-in fade-in duration-500 font-sans bg-[#F8FAFC] min-h-screen">
       
       {/* --- HEADER SECTION --- */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between mb-10 gap-4">
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
         <div>
-           <h2 className="text-3xl font-extrabold text-gray-800 tracking-tight">Dashboard Overview</h2>
-           <p className="text-gray-500 mt-1 flex items-center gap-2">
-             <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
-             System updated just now
-           </p>
+           <h1 className="text-4xl font-black text-slate-900 tracking-tight">Dashboard</h1>
+           <p className="text-slate-500 font-medium mt-1">Welcome back, Admin! Here's what's happening today.</p>
         </div>
-
-        {/* Filter Tabs */}
-        <div className="bg-white p-1 rounded-xl shadow-sm border border-gray-200 inline-flex">
-            {filters.map((f) => (
-                <button
-                    key={f.value}
-                    onClick={() => setFilter(f.value)}
-                    className={`px-4 py-2 text-sm font-semibold rounded-lg transition-all duration-300 ${
-                        filter === f.value 
-                        ? 'bg-[#2F3293] text-white shadow-md' 
-                        : 'text-gray-500 hover:bg-gray-50 hover:text-[#2F3293]'
-                    }`}
-                >
-                    {f.label}
-                </button>
-            ))}
+        <div className="flex items-center gap-3">
+            <div className="bg-white px-4 py-2.5 rounded-xl shadow-sm border border-slate-200 flex items-center gap-2">
+                <div className="relative">
+                    <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-red-500 rounded-full border-2 border-white"></span>
+                    <Bell size={18} className="text-slate-600" />
+                </div>
+                <span className="text-xs font-bold text-slate-600">Notifications</span>
+            </div>
+            <div className="bg-white px-4 py-2.5 rounded-xl shadow-sm border border-slate-200 flex items-center gap-2">
+                <Activity size={18} className="text-green-500 animate-pulse" />
+                <span className="text-xs font-bold text-green-600 uppercase tracking-wider">System Active</span>
+            </div>
         </div>
       </div>
-      
-      {/* --- 1. STATS CARDS (Professional Design) --- */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
-        {cards.map((card, index) => (
-          <div 
-            key={index} 
-            className="group relative bg-white p-6 rounded-2xl shadow-sm border border-gray-100 hover:shadow-xl transition-all duration-300 hover:-translate-y-1 overflow-hidden"
-          >
-            {/* Decorative Background Blob */}
-            <div className={`absolute -right-6 -top-6 w-24 h-24 rounded-full bg-gradient-to-br ${card.gradient} opacity-10 group-hover:opacity-20 transition-opacity`}></div>
 
-            <div className="flex justify-between items-start mb-4">
-                <div className={`p-3 rounded-xl bg-gradient-to-br ${card.gradient} text-white shadow-md`}>
-                    <card.icon size={22} />
+      {/* --- STATS GRID --- */}
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-6">
+        {modules.map((item, idx) => (
+            <div key={idx} onClick={() => navigate(item.path)} className={`group bg-white p-5 rounded-[1.5rem] border ${item.border} shadow-sm hover:shadow-xl hover:-translate-y-1.5 transition-all duration-300 cursor-pointer relative overflow-hidden`}>
+                <div className={`absolute -right-4 -top-4 w-24 h-24 rounded-full ${item.bg} opacity-50 group-hover:scale-150 transition-transform duration-500`}></div>
+                
+                <div className={`${item.bg} ${item.color} w-10 h-10 rounded-xl flex items-center justify-center mb-4 relative z-10 group-hover:rotate-12 transition-transform`}>
+                    <item.icon size={20} />
                 </div>
-                <div className={`flex items-center gap-1 text-xs font-bold px-2 py-1 rounded-full ${card.isUp ? 'bg-green-50 text-green-600' : 'bg-red-50 text-red-600'}`}>
-                    {card.isUp ? <ArrowUp size={12}/> : <ArrowDown size={12}/>}
-                    {card.trend}
+                
+                <div className="relative z-10">
+                    <span className="text-3xl font-black text-slate-800 block mb-1">{loading ? '-' : item.count}</span>
+                    <h4 className="text-slate-400 font-bold text-[11px] uppercase tracking-widest flex items-center gap-1">
+                        {item.title} 
+                    </h4>
+                </div>
+                
+                <div className="absolute bottom-4 right-4 text-slate-300 group-hover:text-slate-800 transition-colors">
+                    <ChevronRight size={18} />
                 </div>
             </div>
-
-            <div>
-                <p className="text-gray-500 text-sm font-medium">{card.title}</p>
-                <h3 className="text-3xl font-extrabold text-gray-800 mt-1 tracking-tight">{card.value}</h3>
-            </div>
-          </div>
         ))}
       </div>
 
-      {/* --- 2. MAIN GRAPH & WIDGET SECTION --- */}
+      {/* --- LOWER SECTION: Quick Actions & Recent Activity --- */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           
-          {/* Traffic Chart */}
-          <div className="lg:col-span-2 bg-white rounded-2xl shadow-lg shadow-gray-100/50 border border-gray-100 p-6 md:p-8">
-            <div className="flex items-center justify-between mb-8">
-                <div>
-                    <h3 className="text-xl font-bold text-gray-800">Traffic Analysis</h3>
-                    <p className="text-sm text-gray-400">Comparing total visits vs unique visitors</p>
-                </div>
-                <button className="text-sm text-[#2F3293] font-bold bg-blue-50 px-4 py-2 rounded-lg hover:bg-blue-100 transition-colors flex items-center gap-2">
-                    <Calendar size={16}/> Report
-                </button>
-            </div>
-            
-            <div className="h-[400px] w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={statsData.graphData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
-                  <defs>
-                    <linearGradient id="colorVisits" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#2F3293" stopOpacity={0.3}/>
-                      <stop offset="95%" stopColor="#2F3293" stopOpacity={0}/>
-                    </linearGradient>
-                    <linearGradient id="colorUnique" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#ec4899" stopOpacity={0.3}/>
-                      <stop offset="95%" stopColor="#ec4899" stopOpacity={0}/>
-                    </linearGradient>
-                  </defs>
-                  <XAxis dataKey="name" stroke="#9ca3af" fontSize={12} tickLine={false} axisLine={false} dy={10} />
-                  <YAxis stroke="#9ca3af" fontSize={12} tickLine={false} axisLine={false} dx={-10} />
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f3f4f6" />
-                  <Tooltip 
-                    contentStyle={{ backgroundColor: '#fff', borderRadius: '12px', border: 'none', boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.1)' }}
-                    itemStyle={{ fontWeight: '600' }}
-                  />
-                  <Legend verticalAlign="top" height={36} iconType="circle"/>
-                  
-                  {/* Primary Area */}
-                  <Area 
-                    name="Total Visits"
-                    type="monotone" 
-                    dataKey="Visits" 
-                    stroke="#2F3293" 
-                    fillOpacity={1} 
-                    fill="url(#colorVisits)" 
-                    strokeWidth={3}
-                    activeDot={{ r: 6, strokeWidth: 0 }}
-                    animationDuration={1500}
-                  />
-                  
-                  {/* Secondary Area */}
-                  <Area 
-                    name="Unique Users"
-                    type="monotone" 
-                    dataKey="Unique" 
-                    stroke="#ec4899" 
-                    fillOpacity={1} 
-                    fill="url(#colorUnique)" 
-                    strokeWidth={3}
-                    activeDot={{ r: 6, strokeWidth: 0 }}
-                    animationDuration={1500}
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
+          {/* Quick Actions Card */}
+          <div className="bg-white rounded-[2rem] border border-slate-200 p-8 shadow-lg shadow-slate-100/50">
+              <h3 className="text-xl font-black text-slate-800 mb-6 flex items-center gap-2">
+                  <Star className="text-yellow-500 fill-yellow-500" size={20}/> Quick Actions
+              </h3>
+              <div className="space-y-4">
+                  {quickActions.map((action, i) => (
+                      <button 
+                        key={i} 
+                        onClick={() => navigate(action.path)}
+                        className="w-full flex items-center justify-between p-4 rounded-2xl bg-slate-50 hover:bg-slate-100 border border-slate-100 transition-all group"
+                      >
+                          <div className="flex items-center gap-4">
+                              <div className={`${action.color} w-10 h-10 rounded-xl flex items-center justify-center text-white shadow-md group-hover:scale-110 transition-transform`}>
+                                  <action.icon size={20}/>
+                              </div>
+                              <span className="font-bold text-slate-700">{action.label}</span>
+                          </div>
+                          <div className="w-8 h-8 rounded-full bg-white flex items-center justify-center text-slate-400 group-hover:text-slate-900 shadow-sm">
+                              <ChevronRight size={16}/>
+                          </div>
+                      </button>
+                  ))}
+              </div>
           </div>
 
-          {/* Dark Live Widget */}
-          <div className="bg-[#1e1b4b] rounded-2xl shadow-xl p-8 text-white relative overflow-hidden flex flex-col justify-between group">
-              {/* Background Animations */}
-              <div className="absolute top-0 right-0 w-64 h-64 bg-blue-500 rounded-full blur-[80px] opacity-20 -mr-20 -mt-20 animate-pulse"></div>
-              <div className="absolute bottom-0 left-0 w-40 h-40 bg-purple-500 rounded-full blur-[60px] opacity-20 -ml-10 -mb-10"></div>
-              
-              <div>
-                <div className="flex items-center gap-3 mb-6">
-                    <div className="p-2 bg-white/10 rounded-lg backdrop-blur-md">
-                        <Activity size={20} className="text-blue-300"/>
-                    </div>
-                    <h3 className="text-lg font-bold relative z-10">Realtime Insight</h3>
-                </div>
-                
-                <div className="space-y-6 relative z-10">
-                   {/* Meter 1 */}
-                   <div>
-                       <div className="flex justify-between text-sm mb-2 text-blue-200">
-                           <span>Server Load</span>
-                           <span className="font-bold">24%</span>
-                       </div>
-                       <div className="w-full bg-blue-900/50 h-2 rounded-full overflow-hidden">
-                           <div className="bg-blue-400 h-full w-[24%] rounded-full shadow-[0_0_10px_rgba(96,165,250,0.5)]"></div>
-                       </div>
-                   </div>
-
-                   {/* Meter 2 */}
-                   <div>
-                       <div className="flex justify-between text-sm mb-2 text-purple-200">
-                           <span>Active Sessions</span>
-                           <span className="font-bold text-white">{statsData.dailyVisits}</span>
-                       </div>
-                       <div className="w-full bg-purple-900/50 h-2 rounded-full overflow-hidden">
-                           <div className="bg-purple-400 h-full w-[65%] rounded-full shadow-[0_0_10px_rgba(192,132,252,0.5)]"></div>
-                       </div>
-                   </div>
-                </div>
-              </div>
-
-              <div className="mt-8 relative z-10">
-                 <div className="bg-white/10 backdrop-blur-md rounded-xl p-4 border border-white/10 flex items-center justify-between">
-                    <div>
-                        <p className="text-xs text-blue-200 uppercase font-bold tracking-wider">Status</p>
-                        <p className="text-green-400 font-bold flex items-center gap-2 mt-1">
-                            <span className="relative flex h-2 w-2">
-                              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
-                              <span className="relative inline-flex rounded-full h-2 w-2 bg-green-500"></span>
-                            </span>
-                            Operational
-                        </p>
-                    </div>
-                    <Activity className="text-green-400 opacity-50" size={32}/>
-                 </div>
+          {/* Recent Activity Feed */}
+          <div className="lg:col-span-2 bg-white rounded-[2rem] border border-slate-200 p-8 shadow-lg shadow-slate-100/50">
+              <h3 className="text-xl font-black text-slate-800 mb-6 flex items-center gap-2">
+                  <Clock className="text-blue-500" size={20}/> Recent Activity
+              </h3>
+              <div className="space-y-0">
+                  {recentActivity.length > 0 ? (
+                      recentActivity.map((act, i) => (
+                          <div key={i} className="flex items-center gap-4 p-4 border-b border-slate-50 last:border-0 hover:bg-slate-50/50 transition-colors rounded-xl">
+                              <div className={`w-2 h-2 rounded-full ${act.type === 'User' ? 'bg-emerald-500' : 'bg-orange-500'}`}></div>
+                              <div className="flex-1">
+                                  <p className="text-sm font-bold text-slate-700">{act.msg}</p>
+                                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wide">
+                                      {new Date(act.time).toLocaleDateString()} • {new Date(act.time).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
+                                  </span>
+                              </div>
+                              <span className={`text-[10px] font-bold px-2 py-1 rounded-md uppercase ${act.type === 'User' ? 'bg-emerald-50 text-emerald-600' : 'bg-orange-50 text-orange-600'}`}>
+                                  {act.type}
+                              </span>
+                          </div>
+                      ))
+                  ) : (
+                      <div className="text-center py-10 text-slate-400 font-medium text-sm">No recent activity found.</div>
+                  )}
               </div>
           </div>
 
       </div>
+      
     </div>
   );
 };

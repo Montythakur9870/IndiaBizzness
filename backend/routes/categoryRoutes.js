@@ -4,23 +4,25 @@ const upload = require('../middleware/uploadMiddleware');
 
 const {
   getAllCategories,
-  addCategory,
+  getCategoryById,
+  getCategoryBySlug,
+  createCategory,
   updateCategory,
-  deleteCategory,
-  getCategoryById
+  deleteCategory
 } = require('../controllers/categoryController');
 
-// --- MULTER CONFIG ---
+// ✅ FIX: Names must match exactly what Frontend sends ('image' & 'icon')
 const catUpload = upload.fields([
-    { name: 'categoryImage', maxCount: 1 }, 
-    { name: 'categoryBanner', maxCount: 1 }
+    { name: 'image', maxCount: 1 }, 
+    { name: 'icon', maxCount: 1 }
 ]);
 
-// --- ROUTES ---
 router.get('/all', getAllCategories);
-router.get("/get-category/:id", getCategoryById); // Same as your old route
+router.get("/get-category/:id", getCategoryById);
+router.get("/slug/:slug", getCategoryBySlug);
 
-router.post('/add', catUpload, addCategory);
+// ✅ Add Middleware Here
+router.post('/add', catUpload, createCategory);
 router.put('/update/:id', catUpload, updateCategory);
 router.delete('/delete/:id', deleteCategory);
 

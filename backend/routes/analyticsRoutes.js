@@ -1,11 +1,11 @@
 const express = require('express');
 const router = express.Router();
-const { trackVisit, getAnalytics } = require('../controllers/analyticsController');
+const { trackWebsiteVisit, getDashboardStats } = require('../controllers/analyticsController');
 
-// 1. Visit Track karne ke liye (Frontend App.jsx se call hoga)
-router.post('/track', trackVisit);
+// POST: Visit Track karne ke liye
+router.post('/track', trackWebsiteVisit);
 
-// 2. Dashboard Data lene ke liye (AdminOverview.jsx se call hoga)
-router.get('/stats', getAnalytics);
+// GET: Dashboard Data ke liye
+router.get('/stats', getDashboardStats);
 
 module.exports = router;

@@ -1,105 +1,124 @@
-import React from 'react';
-import { createBrowserRouter, RouterProvider, Navigate } from 'react-router-dom';
+import React, { Suspense, lazy, useEffect } from 'react';
+import { createBrowserRouter, RouterProvider, Navigate, useLocation } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
-
-// --- CONTEXT ---
 import { AuthProvider, useAuth } from './context/AuthContext';
-
-// --- UTILS & HELPERS ---
+import { Loader2 } from 'lucide-react'; 
 import AnalyticsTracker from './components/AnalyticsTracker'; 
-
-// --- PUBLIC COMPONENTS ---
-import Layout from './Layout';
-import Home from './pages/Homepage/Home';
-import ForBuyers from './pages/ForBuyers';
-import ForSellers from './pages/ForSellers';
-import PostRequirement from './components/PostRequirement/PostRequirement';
-import SubCategoryListing from './pages/SubCategoryListing'; // Shows list of subcats
-import ProductListing from './pages/ProductListing';         // Shows list of products (Grid)
-import ProductDetails from './pages/ProductDetails';         // Single Product Page
-import MembershipPage from './pages/Membership/Membership';
-import AuthPage from './components/AuthModal'; 
-import NotFound from './components/404Page/NotFound';
-import PrivacyPolicy from './pages/FooterLinks/PrivacyPolicy';
-import ReturnRefundPolicy from './pages/FooterLinks/ReturnPolicy';
-
-// --- ADMIN DASHBOARD COMPONENTS ---
-import AdminLayout from './Dashboard/Admin/AdminLayout';
-import AdminOverview from './Dashboard/Admin/pages/DashboardOverview'; 
 import CategoryManager from './Dashboard/Admin/pages/Category/CategoryManager';
-import SubCategoryManager from './Dashboard/Admin/pages/Category/SubCategoryManager';
-import AdminProductManager from './Dashboard/Admin/pages/Product/ProductManager';
-import UserManagement from './Dashboard/Admin/pages/UserManagement';
-import PlanManager from './Dashboard/Admin/pages/Membership/PlanManager';
-import CityManager from './Dashboard/Admin/pages/HomeCityManager/CityManager';
+import ChannelPartnerForm from './pages/FooterLinks/ChannelPartnerForm';
+import ChannelPartnerManager from './Dashboard/Admin/pages/ChannelPartner/ChannelPartner';
+import AdminLeadManager from './Dashboard/Admin/pages/LeadManager/LeadManager';
+import AboutUs from './pages/FooterLinks/AboutUs';
+import FAQ from './pages/FooterLinks/FAQ';
+import UserGuidance from './pages/FooterLinks/UserGuidance';
+import Feedback from './pages/FooterLinks/Feedback';
+import BannerManager from './Dashboard/Admin/pages/BannerManager/BannerManager';
+import Contact from './pages/FooterLinks/Contact';
+import WebsiteTrafficAnalytics from './Dashboard/Admin/pages/WebsiteTrafficAnalytics/WebsiteTrafficAnalytics';
+import ContactEnquiryManager from './Dashboard/Admin/pages/ContactEnquiryManager/ContactEnquiryManager';
 
-// --- USER DASHBOARD COMPONENTS ---
-import UserLayout from './Dashboard/User/UserLayout';
-import UserProfile from './Dashboard/User/pages/UserProfile';
-import ProductList from './Dashboard/User/pages/Product/TotalProducts';
-import AddProduct from './Dashboard/User/pages/Product/AddProduct';
-import Inquiries from './Dashboard/User/pages/Inquiries';
-import DashboardPostRequirement from './Dashboard/User/pages/DashboardPostRequirement'; 
-import UserMembership from './Dashboard/User/pages/UserMembership';
-import AdvertiseWithUsPage from './pages/FooterLinks/AdvertiseWithUs';
-import TermsAndConditionsPage from './pages/FooterLinks/TermAndConditionPage';
-import ShippingandDeliveryPage from './pages/FooterLinks/ShippingAndDeliveryPage';
-import CustomerReviews from './pages/FooterLinks/CustomerReviews';
-import UsefulLinksManager from './Dashboard/Admin/pages/UsefulLinksManager/UsefulLinksManager';
-import Complaint from './pages/FooterLinks/Complaints';
+// --- 1. LAZY LOADING ---
+const Layout = lazy(() => import('./Layout'));
+const Home = lazy(() => import('./pages/Homepage/Home'));
+const PostRequirement = lazy(() => import('./components/PostRequirement/PostRequirement'));
+const SubCategoryListing = lazy(() => import('./pages/SubCategoryListing'));
+const ProductListing = lazy(() => import('./pages/ProductListing'));
+const ProductDetails = lazy(() => import('./pages/ProductDetails'));
+const MembershipPage = lazy(() => import('./pages/Membership/Membership'));
+const AuthPage = lazy(() => import('./components/AuthModal')); 
+const NotFound = lazy(() => import('./components/404Page/NotFound'));
 
-// --- PLACEHOLDER COMPONENTS ---
-const UserOverview = () => <div className="p-6"><h1>User Dashboard</h1><p>Welcome to your control panel.</p></div>;
+// Footer Links
+const PrivacyPolicy = lazy(() => import('./pages/FooterLinks/PrivacyPolicy'));
+const ReturnRefundPolicy = lazy(() => import('./pages/FooterLinks/ReturnPolicy'));
+const AdvertiseWithUsPage = lazy(() => import('./pages/FooterLinks/AdvertiseWithUs'));
+const TermsAndConditionsPage = lazy(() => import('./pages/FooterLinks/TermAndConditionPage'));
+const ShippingandDeliveryPage = lazy(() => import('./pages/FooterLinks/ShippingAndDeliveryPage'));
+const CustomerReviews = lazy(() => import('./pages/FooterLinks/CustomerReviews'));
+const Complaint = lazy(() => import('./pages/FooterLinks/Complaints'));
 
-// --- ROUTE GUARDS ---
+// Admin & User Dashboards
+const AdminLayout = lazy(() => import('./Dashboard/Admin/AdminLayout'));
+const AdminOverview = lazy(() => import('./Dashboard/Admin/pages/DashboardOverview')); 
+const SubCategoryManager = lazy(() => import('./Dashboard/Admin/pages/Category/SubCategoryManager'));
+const AdminProductManager = lazy(() => import('./Dashboard/Admin/pages/Product/ProductManager'));
+const UserManagement = lazy(() => import('./Dashboard/Admin/pages/UserManagement'));
+const PlanManager = lazy(() => import('./Dashboard/Admin/pages/Membership/PlanManager'));
+const CityManager = lazy(() => import('./Dashboard/Admin/pages/HomeCityManager/CityManager'));
+const UsefulLinksManager = lazy(() => import('./Dashboard/Admin/pages/UsefulLinksManager/UsefulLinksManager'));
 
-// 1. Basic Protection (Must be Logged In)
+const UserLayout = lazy(() => import('./Dashboard/User/UserLayout'));
+const UserProfile = lazy(() => import('./Dashboard/User/pages/UserProfile'));
+const ProductList = lazy(() => import('./Dashboard/User/pages/Product/TotalProducts'));
+const AddProduct = lazy(() => import('./Dashboard/User/pages/Product/AddProduct'));
+const Inquiries = lazy(() => import('./Dashboard/User/pages/Inquiries'));
+const DashboardPostRequirement = lazy(() => import('./Dashboard/User/pages/DashboardPostRequirement')); 
+const UserMembership = lazy(() => import('./Dashboard/User/pages/UserMembership'));
+
+// --- 2. SCROLL TO TOP ---
+const ScrollToTop = () => {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+  return null;
+};
+
+// --- 3. PAGE LOADER ---
+const PageLoader = () => (
+  <div className="flex h-screen w-full flex-col items-center justify-center bg-[#FDFDFF]">
+    <Loader2 className="h-12 w-12 animate-spin text-[#2F3293]" />
+    <p className="mt-4 text-xs font-bold uppercase tracking-[0.3em] text-slate-400 animate-pulse">Initializing</p>
+  </div>
+);
+
+// --- GUARDS ---
 const ProtectedRoute = ({ children }) => {
   const { user, loading } = useAuth(); 
-  if (loading) return <div className="flex h-screen items-center justify-center"><div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-600"></div></div>;
+  if (loading) return <PageLoader />;
   if (!user) return <Navigate to="/login" replace />;
   return children;
 };
 
-// 2. Admin Only Guard
 const AdminRoute = ({ children }) => {
   const { user, loading } = useAuth(); 
-  if (loading) return <div className="flex h-screen items-center justify-center"><div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-orange-600"></div></div>;
-  
-  if (!user) return <Navigate to="/login" replace />;
-  if (user.role !== 'admin') return <Navigate to="/dashboard" replace />; 
-  
+  if (loading) return <PageLoader />;
+  if (!user || user.role !== 'admin') return <Navigate to="/login" replace />; 
   return children;
 };
 
-// 3. User Only Guard (Redirects Admin to Admin Panel)
 const UserRoute = ({ children }) => {
   const { user, loading } = useAuth(); 
-  if (loading) return <div className="flex h-screen items-center justify-center"><div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-green-600"></div></div>;
-  
+  if (loading) return <PageLoader />;
   if (!user) return <Navigate to="/login" replace />;
   if (user.role === 'admin') return <Navigate to="/admin" replace />; 
-  
   return children;
 };
 
 // --- ROUTER CONFIGURATION ---
 const router = createBrowserRouter([
-  // 1. PUBLIC ROUTES
   {
     path: "/",
-    element: <Layout />,
+    element: (
+      <>
+        <ScrollToTop />
+        <Suspense fallback={<PageLoader />}>
+          <Layout />
+        </Suspense>
+      </>
+    ),
     children: [
       { path: "/", element: <Home /> },
-      
-      // Static Pages
-      { path: "/for-buyers", element: <ForBuyers /> },
-      { path: "/for-sellers", element: <ForSellers /> },
       { path: "/post-your-requirement", element: <PostRequirement /> },
       { path: "/membership", element: <MembershipPage /> },
-      { path: "/products", element: <ProductListing /> }, 
-      { path: "/category/:categoryId", element: <SubCategoryListing /> },
-      { path: "/product/:productId", element: <ProductDetails /> },
+      { path: "/category/:categorySlug", element: <SubCategoryListing /> }, 
+      { path: "/product/:categorySlug/:subCategorySlug", element: <ProductListing /> }, 
+      { path: "/product-details/:subCategorySlug/:slug", element: <ProductDetails /> },
+      { path: "/faq", element: <FAQ /> },
+      { path: "/user-guidance", element: <UserGuidance /> },
+      // { path: "/blog", element: <Blog /> },
+      { path: "/contact-us", element: <Contact/> },
+      { path: "/about-us", element: <AboutUs /> },
       { path: "/privacy-policy", element: <PrivacyPolicy /> },
       { path: "/return-and-refund-policy", element: <ReturnRefundPolicy /> },
       { path: "/advertise-with-us", element: <AdvertiseWithUsPage /> },
@@ -107,22 +126,36 @@ const router = createBrowserRouter([
       { path: "/shipping-and-delivery/", element: <ShippingandDeliveryPage /> },
       { path: "/customers-reviews", element: <CustomerReviews />},
       { path: "/complaints", element: <Complaint />},
-
+      { path: "/feedback", element: <Feedback />},
+      { path: "/channel-partner", element: <ChannelPartnerForm />},
       { path: "*", element: <NotFound /> } 
     ],
   },
-
-  // 2. AUTHENTICATION ROUTES
-  { path: "/login", element: <AuthPage /> },
-  { path: "/signup", element: <AuthPage /> },
-  { path: "/forgot-password", element: <AuthPage /> },
+  { 
+    path: "/login", 
+    element: <Suspense fallback={<PageLoader />}><AuthPage /></Suspense> 
+  },
+  { 
+    path: "/signup", 
+    element: <Suspense fallback={<PageLoader />}><AuthPage /></Suspense> 
+  },
+  { 
+    path: "/forgot-password", 
+    element: <Suspense fallback={<PageLoader />}><AuthPage /></Suspense> 
+  },
   
-  // 3. USER DASHBOARD (Protected)
+  // User Dashboard
   {
     path: "/dashboard",
-    element: <ProtectedRoute><UserRoute><UserLayout /></UserRoute></ProtectedRoute>,
+    element: (
+      <ProtectedRoute>
+        <UserRoute>
+          <Suspense fallback={<PageLoader />}><UserLayout /></Suspense>
+        </UserRoute>
+      </ProtectedRoute>
+    ),
     children: [
-      { index: true, element: <UserOverview /> },
+      { index: true, element: <UserProfile /> }, 
       { path: "profile", element: <UserProfile /> },
       { path: "products", element: <ProductList /> }, 
       { path: "add-product", element: <AddProduct /> },
@@ -133,32 +166,51 @@ const router = createBrowserRouter([
     ]
   },
 
-  // 4. ADMIN DASHBOARD (Protected + Admin Only)
+  // Admin Dashboard
   {
     path: "/admin",
-    element: <ProtectedRoute><AdminRoute><AdminLayout /></AdminRoute></ProtectedRoute>,
+    element: (
+      <ProtectedRoute>
+        <AdminRoute>
+          <Suspense fallback={<PageLoader />}><AdminLayout /></Suspense>
+        </AdminRoute>
+      </ProtectedRoute>
+    ),
     children: [
       { index: true, element: <AdminOverview /> },
-      { path: "categories", element: <CategoryManager /> },
+      { path: "categories", element: <CategoryManager/> },
       { path: "subcategories", element: <SubCategoryManager /> },
       { path: "products", element: <AdminProductManager/> },
       { path: "users", element: <UserManagement /> },
       { path: "featured-cities", element: <CityManager /> },
       { path: "footer-links", element: <UsefulLinksManager /> },
       { path: "plans", element: <PlanManager /> },
+      { path: "leads", element: <AdminLeadManager /> },
+      { path : "banners", element: <BannerManager /> },
+      { path: "analytics", element: < WebsiteTrafficAnalytics />},
+      {path: "contact-inquiries", element: <ContactEnquiryManager />},
+      { path: "channel-partners", element: <ChannelPartnerManager /> },
       { path: "approvals", element: <div>Product Approvals Table</div> },
       { path: "settings", element: <div>Site Settings</div> },
     ]
   }
 ]);
 
-// --- MAIN APP ---
 function App() {
   return (
     <AuthProvider>
       <AnalyticsTracker />
-      <Toaster position="top-center" toastOptions={{ duration: 3000 }} />
+      <Toaster position="top-center" toastOptions={{ 
+        duration: 3000,
+        style: {
+          background: '#0f172a',
+          color: '#fff',
+          fontWeight: 'bold',
+          borderRadius: '12px'
+        }
+      }} />
       <RouterProvider router={router} />
+      
     </AuthProvider>
   );
 }

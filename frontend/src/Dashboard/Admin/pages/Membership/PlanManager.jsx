@@ -16,11 +16,10 @@ const PlanManager = () => {
         tier: 'Basic', 
         durationDays: 30, 
         price: '', 
-        productLimit: 20, 
-        leadLimit: 50, 
-        leadAccess: true, 
+        productLimit: 10, 
+        leadLimit: 5, 
         isActive: true,
-        features: [] // Array of { text: '', tooltip: '' }
+        features: [] // Array of objects { text: '', tooltip: '' }
     };
     const [formData, setFormData] = useState(initialForm);
 
@@ -91,11 +90,10 @@ const PlanManager = () => {
             setFormData({
                 tier: plan.tier,
                 price: plan.price,
-                durationDays: plan.duration_days,
-                productLimit: plan.product_limit,
-                leadLimit: plan.lead_limit,
-                leadAccess: plan.lead_access === 1,
-                isActive: plan.is_active === 1,
+                durationDays: plan.durationDays,
+                productLimit: plan.productLimit,
+                leadLimit: plan.leadLimit,
+                isActive: plan.isActive,
                 features: plan.features || []
             });
         } else {
@@ -129,13 +127,13 @@ const PlanManager = () => {
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
                 <div>
                     <h2 className="text-2xl font-bold text-gray-800">Membership Plans Manager</h2>
-                    <p className="text-sm text-gray-500">Create and manage subscription tiers and pricing.</p>
+                    <p className="text-sm text-gray-500">Create and manage subscription tiers.</p>
                 </div>
                 <button 
                     onClick={() => openModal()} 
                     className="bg-[#2F3293] text-white px-5 py-2.5 rounded-xl font-bold flex items-center gap-2 hover:bg-blue-900 shadow-lg shadow-blue-900/20 transition-all active:scale-95"
                 >
-                    <Plus size={20}/> Add Price Variant
+                    <Plus size={20}/> Add New Plan
                 </button>
             </div>
 
@@ -148,7 +146,7 @@ const PlanManager = () => {
                                 <th className="p-5">Tier</th>
                                 <th className="p-5">Duration</th>
                                 <th className="p-5">Price</th>
-                                <th className="p-5">Features Count</th>
+                                <th className="p-5">Limits</th>
                                 <th className="p-5 text-center">Status</th>
                                 <th className="p-5 text-right">Actions</th>
                             </tr>
@@ -165,15 +163,19 @@ const PlanManager = () => {
                                             </span>
                                         </td>
                                         <td className="p-5 font-medium text-gray-700">
-                                            {getDurationLabel(plan.duration_days)} 
-                                            <span className="text-gray-400 text-xs ml-1">({plan.duration_days} Days)</span>
+                                            {getDurationLabel(plan.durationDays)} 
                                         </td>
                                         <td className="p-5 font-bold text-green-600">₹{Number(plan.price).toLocaleString()}</td>
-                                        <td className="p-5 text-gray-600 text-sm">{plan.features?.length || 0} features</td>
+                                        <td className="p-5 text-gray-600 text-sm">
+                                            <div className="flex flex-col gap-1">
+                                                <span>Products: <b>{plan.productLimit === -1 ? 'Unlimited' : plan.productLimit}</b></span>
+                                                <span>Leads: <b>{plan.leadLimit}</b></span>
+                                            </div>
+                                        </td>
                                         <td className="p-5 text-center">
-                                            {plan.is_active ? 
-                                                <span className="inline-block w-2.5 h-2.5 rounded-full bg-green-500 ring-2 ring-green-100" title="Active"></span> : 
-                                                <span className="inline-block w-2.5 h-2.5 rounded-full bg-red-400 ring-2 ring-red-100" title="Inactive"></span>
+                                            {plan.isActive ? 
+                                                <span className="inline-block px-2 py-1 rounded bg-green-100 text-green-700 text-xs font-bold">Active</span> : 
+                                                <span className="inline-block px-2 py-1 rounded bg-red-100 text-red-700 text-xs font-bold">Inactive</span>
                                             }
                                         </td>
                                         <td className="p-5 text-right flex justify-end gap-2">
@@ -185,7 +187,7 @@ const PlanManager = () => {
                             })}
                             {plans.length === 0 && !loading && (
                                 <tr>
-                                    <td colSpan="7" className="p-10 text-center text-gray-400 italic">No pricing plans found. Add one to get started.</td>
+                                    <td colSpan="6" className="p-10 text-center text-gray-400 italic">No plans found. Add one to get started.</td>
                                 </tr>
                             )}
                         </tbody>
@@ -196,7 +198,7 @@ const PlanManager = () => {
             {/* MODAL FORM */}
             {isModalOpen && (
                 <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 backdrop-blur-sm animate-in fade-in duration-200">
-                    <div className="bg-white rounded-2xl w-full max-w-2xl p-8 shadow-2xl scale-100 animate-in zoom-in-95 duration-200 h-[90vh] overflow-y-auto">
+                    <div className="bg-white rounded-2xl w-full max-w-2xl p-8 shadow-2xl scale-100 animate-in zoom-in-95 duration-200 h-[90vh] overflow-y-auto custom-scrollbar">
                         <div className="flex justify-between items-center mb-6 border-b pb-4">
                             <div>
                                 <h3 className="text-xl font-bold text-gray-900">{editingPlan ? 'Edit Pricing' : 'Add New Pricing'}</h3>
@@ -232,7 +234,7 @@ const PlanManager = () => {
                                         <option value={90}>Quarterly (90 Days)</option>
                                         <option value={180}>Half-Yearly (180 Days)</option>
                                         <option value={365}>Yearly (365 Days)</option>
-                                        <option value={36500}>Lifetime (Free)</option>
+                                        <option value={1000}>Lifetime (1000 Days)</option>
                                     </select>
                                 </div>
                             </div>
@@ -241,29 +243,26 @@ const PlanManager = () => {
                                 <div>
                                     <label className="text-xs font-bold text-gray-500 uppercase tracking-wide block mb-1">Price (₹)</label>
                                     <input 
-                                        type="number" 
-                                        required 
-                                        placeholder="e.g. 499"
+                                        type="number" required placeholder="0"
                                         value={formData.price} 
                                         onChange={e => setFormData({...formData, price: e.target.value})} 
                                         className="w-full p-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition"
                                     />
                                 </div>
                                 <div>
-                                    <label className="text-xs font-bold text-gray-500 uppercase tracking-wide block mb-1">Prod Limit</label>
+                                    <label className="text-xs font-bold text-gray-500 uppercase tracking-wide block mb-1">Product Limit</label>
                                     <input 
-                                        type="number" 
-                                        required 
+                                        type="number" required 
                                         value={formData.productLimit} 
                                         onChange={e => setFormData({...formData, productLimit: e.target.value})} 
                                         className="w-full p-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition"
                                     />
+                                    <span className="text-[10px] text-gray-400">Put -1 for Unlimited</span>
                                 </div>
                                 <div>
                                     <label className="text-xs font-bold text-gray-500 uppercase tracking-wide block mb-1">Lead Limit</label>
                                     <input 
-                                        type="number" 
-                                        required 
+                                        type="number" required 
                                         value={formData.leadLimit} 
                                         onChange={e => setFormData({...formData, leadLimit: e.target.value})} 
                                         className="w-full p-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition"
@@ -273,7 +272,7 @@ const PlanManager = () => {
 
                             {/* DYNAMIC FEATURES SECTION */}
                             <div className="border-t pt-4">
-                                <label className="text-sm font-bold text-gray-700 block mb-3">Plan Features</label>
+                                <label className="text-sm font-bold text-gray-700 block mb-3">Plan Features (Bulleted List)</label>
                                 
                                 <div className="flex gap-2 mb-3">
                                     <input 
@@ -285,7 +284,7 @@ const PlanManager = () => {
                                     />
                                     <input 
                                         type="text" 
-                                        placeholder="Tooltip Description (e.g. Email & Phone support available)" 
+                                        placeholder="Tooltip (Optional)" 
                                         value={featureInput.tooltip}
                                         onChange={(e) => setFeatureInput({ ...featureInput, tooltip: e.target.value })}
                                         className="flex-1 p-3 border rounded-xl text-sm"
@@ -310,17 +309,7 @@ const PlanManager = () => {
                                 </div>
                             </div>
                             
-                            <div className="bg-gray-50 p-4 rounded-xl space-y-3 border border-gray-100">
-                                <label className="flex items-center gap-3 cursor-pointer group">
-                                    <input 
-                                        type="checkbox" 
-                                        checked={formData.leadAccess} 
-                                        onChange={e => setFormData({...formData, leadAccess: e.target.checked})} 
-                                        className="w-5 h-5 text-blue-600 rounded focus:ring-blue-500 cursor-pointer"
-                                    />
-                                    <span className="text-sm font-semibold text-gray-700 group-hover:text-blue-700">Allow Access to Buyer Leads</span>
-                                </label>
-
+                            <div className="bg-gray-50 p-4 rounded-xl border border-gray-100">
                                 <label className="flex items-center gap-3 cursor-pointer group">
                                     <input 
                                         type="checkbox" 
@@ -328,14 +317,11 @@ const PlanManager = () => {
                                         onChange={e => setFormData({...formData, isActive: e.target.checked})} 
                                         className="w-5 h-5 text-green-600 rounded focus:ring-green-500 cursor-pointer"
                                     />
-                                    <span className="text-sm font-semibold text-gray-700 group-hover:text-green-700">Set Plan as Active (Visible)</span>
+                                    <span className="text-sm font-semibold text-gray-700 group-hover:text-green-700">Set Plan as Active (Visible to Users)</span>
                                 </label>
                             </div>
 
-                            <button 
-                                type="submit" 
-                                className="w-full bg-[#2F3293] text-white py-3.5 rounded-xl font-bold text-lg hover:bg-blue-900 shadow-lg shadow-blue-900/20 transition-all active:scale-95"
-                            >
+                            <button type="submit" className="w-full bg-[#2F3293] text-white py-3.5 rounded-xl font-bold text-lg hover:bg-blue-900 shadow-lg shadow-blue-900/20 transition-all active:scale-95">
                                 {editingPlan ? 'Update Plan' : 'Create Plan'}
                             </button>
                         </form>

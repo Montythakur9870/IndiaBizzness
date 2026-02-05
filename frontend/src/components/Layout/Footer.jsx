@@ -192,7 +192,7 @@ const Footer = () => {
           <div>
             <h4 className="text-white font-bold text-lg mb-6 uppercase tracking-wider border-b-2 border-[#ff6a00] inline-block pb-1">Quick Links</h4>
             <ul className="space-y-3 text-sm">
-              {['Home', 'About Us', 'Blog', 'Contact Us', 'Help', 'FAQ'].map((item) => (
+              {['Home', 'About Us', 'Blog', 'Contact Us', 'User Guidance', 'FAQ'].map((item) => (
                 <li key={item}>
                   <Link 
                     to={getPath(item)} 
@@ -210,7 +210,7 @@ const Footer = () => {
           <div>
             <h4 className="text-white font-bold text-lg mb-6 uppercase tracking-wider border-b-2 border-[#ff6a00] inline-block pb-1">Useful Links</h4>
             <ul className="space-y-3 text-sm">
-              {['Feed Back', 'Complaints', 'Customers Reviews', 'Sell On Brainy Toys'].map((item) => (
+              {['Feedback', 'Complaints','Channel-Partner', 'Customers Reviews'].map((item) => (
                 <li key={item}>
                    <Link 
                      to={getPath(item)} 

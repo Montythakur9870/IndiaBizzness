@@ -6,6 +6,11 @@ const City = require('../models/cityModel');
 const generateSlug = (text) => text.toString().toLowerCase()
     .replace(/\s+/g, '-').replace(/[^\w\-]+/g, '').replace(/\-\-+/g, '-').replace(/^-+/, '').replace(/-+$/, '');
 
+// ================= CACHING VARIABLES =================
+let cachedCities = null;       // Data store karega
+let lastCacheTime = 0;         // Time track karega
+const CACHE_DURATION = 10 * 60 * 1000; // 10 Minutes Cache
+
 // ================= COUNTRY =================
 exports.getCountries = async (req, res) => {
     try {
@@ -27,12 +32,43 @@ exports.getStates = async (req, res) => {
     }
 };
 
-// ================= CITY (Normal) =================
+// ================= CITY (Normal - By State) =================
 exports.getCities = async (req, res) => {
     try {
         const { stateId } = req.params;
         const cities = await City.getByState(stateId);
         res.json({ success: true, cities });
+    } catch (error) {
+        res.status(500).json({ success: false, message: error.message });
+    }
+};
+
+// 🔥 FASTEST: GET ALL CITIES (Cached & Sorted by Product Count)
+exports.getAllCities = async (req, res) => {
+    try {
+        // 1. Check Cache (Agar data purana nahi hai to wahi bhej do)
+        const now = Date.now();
+        if (cachedCities && (now - lastCacheTime < CACHE_DURATION)) {
+            // console.log("🚀 Serving Cities from Cache (Instant)"); // Debugging ke liye
+            return res.json({ 
+                success: true, 
+                count: cachedCities.length, 
+                cities: cachedCities 
+            });
+        }
+
+        // 2. Agar Cache nahi hai, to DB se nikalo (Heavy Query)
+        const cities = await City.getAllSimple(); // Yeh model count sort karega
+
+        // 3. Cache me save karo
+        cachedCities = cities;
+        lastCacheTime = now;
+
+        res.json({ 
+            success: true, 
+            count: cities.length, 
+            cities: cities 
+        });
     } catch (error) {
         res.status(500).json({ success: false, message: error.message });
     }
@@ -64,17 +100,19 @@ exports.updateCity = async (req, res) => {
         const { id } = req.params;
         const updateData = { ...req.body };
 
-        // Image upload handling
         if (req.file) {
             updateData.image = req.file.path.replace(/\\/g, "/");
         }
 
-        // Auto Slug Generation if name changes
         if (updateData.name && !updateData.slug) {
             updateData.slug = generateSlug(updateData.name);
         }
 
         await City.update(id, updateData);
+        
+        // Cache ko clear karo taki naya update dikhe
+        cachedCities = null; 
+
         res.json({ success: true, message: "City Updated Successfully" });
     } catch (error) {
         res.status(500).json({ success: false, message: error.message });

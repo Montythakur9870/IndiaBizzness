@@ -12,7 +12,7 @@ const cpUpload = upload.fields([
 // --- ROUTES ---
 router.get('/all', controller.getAllSubCategories);
 router.get('/get/:id', controller.getSubCategoryById);
-// router.get('/slug/:slug', controller.getSubCategoryBySlug); // Agar controller me slug function hai to uncomment karein
+router.get('/slug/:slug', controller.getSubCategoryBySlug);
 
 router.post('/add', cpUpload, controller.createSubCategory);
 router.put('/update/:id', cpUpload, controller.updateSubCategory);

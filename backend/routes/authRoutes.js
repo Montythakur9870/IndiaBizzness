@@ -3,17 +3,19 @@ const router = express.Router();
 const { 
     registerUser, 
     loginUser, 
-    verifyEmailAndRegister, 
+    verifyEmailOtp, 
+    verifyMobileOtp,
     forgotPassword, 
     resetPassword,
     resendOtp,        
-    verifyForgotOtp ,
+    verifyForgotOtp,
     impersonateUser  
 } = require('../controllers/authController');
 const { protect, admin } = require('../middleware/authMiddleware');
 
 router.post('/register', registerUser);
-router.post('/verify-otp', verifyEmailAndRegister);
+router.post('/verify-email', verifyEmailOtp);   
+router.post('/verify-mobile', verifyMobileOtp); 
 router.post('/login', loginUser);
 router.post('/resend-otp', resendOtp);
 router.post('/forgot-password', forgotPassword);

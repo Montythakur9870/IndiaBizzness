@@ -1,13 +1,19 @@
 import React, { useState, useEffect } from 'react';
 import { 
   Mail, Lock, User, Phone, ArrowRight, ArrowLeft,
-  Eye, EyeOff, ShieldCheck, Globe, KeyRound, Home, Clock, X
+  Eye, EyeOff, ShieldCheck, Globe, KeyRound, Home, Clock, X, Smartphone, CheckCircle
 } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext'; 
 import { toast } from 'react-hot-toast';
+// ✅ Import API functions (No direct axios usage)
+import { 
+    registerUser, 
+    verifyEmailOtpApi, 
+    verifyMobileOtpApi, 
+    resendOtp 
+} from '../service/api';
 
-// --- Reusable Input Component ---
 const InputGroup = ({ icon: Icon, type, name, placeholder, value, onChange, isPass = false, show, toggle, ...props }) => (
     <div className="relative group w-full">
         <Icon className="absolute left-3 top-3.5 text-gray-400 group-focus-within:text-[#2F3293] transition-colors" size={18}/>
@@ -33,10 +39,9 @@ const AuthPage = () => {
   const navigate = useNavigate();
   const location = useLocation();
   
-  // These functions come from your AuthContext (which calls the backend APIs)
+  // Use Context for Legacy flows (Login, Forgot Pass)
   const { 
-      login, registerStep1, verifyAndRegister, resendOtp,
-      sendForgotOtp, verifyForgotOtp, resetPassword 
+      login, sendForgotOtp, verifyForgotOtp, resetPassword 
   } = useAuth();
 
   const from = location.state?.from?.pathname || "/dashboard";
@@ -53,23 +58,18 @@ const AuthPage = () => {
   const [showPass, setShowPass] = useState(false);
   const [showConfirmPass, setShowConfirmPass] = useState(false);
 
-  // --- FORM DATA STATE (Updated to include reset password fields) ---
   const [formData, setFormData] = useState({
-    name: '', 
-    email: '', 
-    phone: '', 
-    password: '', 
-    confirmPassword: '', 
-    otp: '',
-    newPassword: '',         // Added for Reset Flow
-    confirmNewPassword: ''   // Added for Reset Flow
+    name: '', email: '', phone: '', password: '', confirmPassword: '', 
+    otp: '', newPassword: '', confirmNewPassword: '' 
   });
+
+  const [otpData, setOtpData] = useState({ emailOtp: '', mobileOtp: '' });
+  const [verificationStatus, setVerificationStatus] = useState({ email: false, mobile: false });
 
   const handleChange = (e) => {
     setFormData(prev => ({ ...prev, [e.target.name]: e.target.value }));
   };
 
-  // Timer Logic for OTP
   useEffect(() => {
       let interval;
       if (timer > 0) {
@@ -78,19 +78,15 @@ const AuthPage = () => {
       return () => clearInterval(interval);
   }, [timer]);
 
-  const startTimer = () => setTimer(20);
+  const startTimer = () => setTimer(30);
 
-  // --- 1. LOGIN LOGIC ---
   const handleLogin = async (e) => {
     e.preventDefault();
     setLoading(true);
-    
-    // API Call: login(email, password)
     const user = await login(formData.email, formData.password);
     setLoading(false);
 
     if (user) {
-        // Redirect based on Role (Backend sends user.role)
         if (user.role === 'admin') {
             navigate('/admin', { replace: true });
         } else {
@@ -100,7 +96,7 @@ const AuthPage = () => {
     }
   };
 
-  // --- 2. REGISTER FLOW ---
+  // ✅ Updated Register Handler using API function
   const handleRegister = async (e) => {
     e.preventDefault();
     if(formData.password !== formData.confirmPassword) {
@@ -108,39 +104,80 @@ const AuthPage = () => {
     }
     
     setLoading(true);
-    // API Call: registerStep1({ name, email, phone, password })
-    const success = await registerStep1({
-        name: formData.name,
-        email: formData.email,
-        phone: formData.phone,
-        password: formData.password
-    });
-    setLoading(false);
+    try {
+        const res = await registerUser({
+            name: formData.name,
+            email: formData.email,
+            phone: formData.phone,
+            password: formData.password
+        });
 
-    if (success) {
-        setFormData(prev => ({ ...prev, otp: '' })); 
-        setView('verify_reg_otp');
-        startTimer();
+        if (res.data) {
+            toast.success("OTPs Sent to Email & Mobile!");
+            setView('verify_dual'); 
+        }
+    } catch (error) {
+        console.error("Register Error:", error);
+        toast.error(error.response?.data?.message || "Registration Failed");
+    } finally {
+        setLoading(false);
     }
   };
 
-  const handleVerifyRegister = async (e) => {
-      e.preventDefault();
-      setLoading(true);
-      // API Call: verifyAndRegister(email, otp)
-      const user = await verifyAndRegister(formData.email, formData.otp.trim());
-      setLoading(false);
-      
-      if (user) {
-          navigate('/dashboard'); 
+  // ✅ Updated Verify Email Handler using API function
+  const handleVerifyEmail = async () => {
+      if(!otpData.emailOtp) return toast.error("Enter Email OTP");
+      try {
+          const res = await verifyEmailOtpApi({ email: formData.email, otp: otpData.emailOtp });
+          if(res.data.success) {
+              setVerificationStatus(prev => ({...prev, email: true}));
+              toast.success("Email Verified Successfully!");
+              if(res.data.token) localStorage.setItem('token', res.data.token);
+          }
+      } catch (error) { toast.error(error.response?.data?.message || "Invalid Email OTP"); }
+  };
+
+  // ✅ Updated Verify Mobile Handler using API function
+  const handleVerifyMobile = async () => {
+      if(!otpData.mobileOtp) return toast.error("Enter Mobile OTP");
+      try {
+          const res = await verifyMobileOtpApi({ phone: formData.phone, otp: otpData.mobileOtp });
+          if(res.data.success) {
+              setVerificationStatus(prev => ({...prev, mobile: true}));
+              toast.success("Mobile Verified Successfully!");
+              if(res.data.token) localStorage.setItem('token', res.data.token);
+          }
+      } catch (error) { toast.error(error.response?.data?.message || "Invalid Mobile OTP"); }
+  };
+
+  const handleFinalizeRegistration = () => {
+      if(verificationStatus.email || verificationStatus.mobile) {
+          navigate('/dashboard');
+      } else {
+          toast.error("Please verify at least one method to continue.");
       }
   };
 
-  // --- 3. FORGOT PASSWORD FLOW ---
+  // ✅ Updated Resend Handler using API function
+  const handleResend = async (type) => {
+      if(timer > 0) return;
+      setLoading(true);
+      
+      try {
+        await resendOtp({ email: formData.email, type });
+        toast.success(`${type === 'mobile' ? 'Mobile' : 'Email'} OTP Resent!`);
+        startTimer();
+      } catch (error) {
+        toast.error("Failed to resend OTP");
+      } finally {
+        setLoading(false);
+      }
+  };
+
+  // ... (Forgot Password logic remains same as it uses Context)
   const handleForgotSend = async (e) => {
       e.preventDefault();
       setLoading(true);
-      // API Call: sendForgotOtp(email)
       const success = await sendForgotOtp(formData.email);
       setLoading(false);
       if(success) {
@@ -155,7 +192,6 @@ const AuthPage = () => {
       if(!formData.otp || formData.otp.length < 4) return toast.error("Enter valid OTP");
 
       setLoading(true);
-      // API Call: verifyForgotOtp(email, otp)
       const success = await verifyForgotOtp(formData.email, formData.otp.trim());
       setLoading(false);
       if(success) setView('forgot_new_pass');
@@ -166,35 +202,20 @@ const AuthPage = () => {
       if(formData.newPassword !== formData.confirmNewPassword) return toast.error("Passwords mismatch!");
       
       setLoading(true);
-      // API Call: resetPassword(email, newPassword)
       const success = await resetPassword(formData.email, formData.newPassword);
       setLoading(false);
       if(success) {
         setView('login');
-        // Clear sensitive fields
         setFormData(prev => ({ ...prev, password: '', confirmPassword: '', newPassword: '', confirmNewPassword: '' }));
       }
-  };
-
-  // --- RESEND OTP LOGIC ---
-  const handleResend = async (type) => {
-      if(timer > 0) return;
-      setLoading(true);
-      setFormData(prev => ({ ...prev, otp: '' }));
-      // API Call: resendOtp(email, type) -> type is 'register' or 'forgot'
-      const success = await resendOtp(formData.email, type); 
-      setLoading(false);
-      if(success) startTimer();
   };
 
   return (
     <div className="min-h-screen w-full flex items-center justify-center bg-gray-100 p-4 relative font-sans">
       <div className="absolute inset-0 bg-[#2F3293]/5 z-0"></div>
       
-      {/* Main Container */}
       <div className="bg-white w-full max-w-[1000px] rounded-2xl shadow-2xl overflow-hidden flex flex-col md:flex-row relative z-10 min-h-[500px] md:min-h-[600px] animate-in zoom-in-95 duration-500">
         
-        {/* Mobile Nav */}
         <div className="absolute top-0 left-0 w-full flex justify-between items-center p-4 z-20 md:hidden bg-white/90 backdrop-blur-sm border-b border-gray-100">
              <button onClick={() => navigate('/')} className="text-gray-500 hover:text-[#2F3293] flex items-center gap-1 text-sm font-medium">
                 <ArrowLeft size={18} /> Home
@@ -204,7 +225,6 @@ const AuthPage = () => {
              </button>
         </div>
 
-        {/* Desktop Nav */}
         <button onClick={() => navigate('/')} className="hidden md:flex absolute top-6 left-6 z-20 items-center gap-2 text-gray-500 hover:text-[#2F3293] transition-colors font-medium text-sm bg-white/80 px-3 py-1.5 rounded-full backdrop-blur-sm border border-gray-100 shadow-sm">
             <Home size={16} /> <span>Back to Home</span>
         </button>
@@ -212,15 +232,15 @@ const AuthPage = () => {
             <X size={20} />
         </button>
 
-        {/* --- LEFT SIDE (Banner) --- */}
+        {/* --- LEFT BANNER --- */}
         <div className="hidden md:flex w-5/12 p-10 flex-col justify-between text-white relative bg-[#2F3293]">
             <div className="absolute inset-0 bg-gradient-to-br from-[#2F3293] to-[#1a1c5e]"></div>
             <div className="relative z-10 mt-16">
                 <h2 className="text-3xl font-extrabold mb-4 leading-tight">
-                  {view.includes('register') || view.includes('verify_reg') ? "Join IndiaBizzness" : "Welcome Back!"}
+                  {view.includes('register') || view === 'verify_dual' ? "Join IndiaBizzness" : "Welcome Back!"}
                 </h2>
                 <p className="text-blue-100 text-sm opacity-90 leading-relaxed">
-                  {view.includes('register') || view.includes('verify_reg')
+                  {view.includes('register') || view === 'verify_dual'
                     ? "Create your account to connect with buyers and sellers across India." 
                     : "Login to access your dashboard and manage your account."}
                 </p>
@@ -232,10 +252,9 @@ const AuthPage = () => {
             <div className="relative z-10 text-[11px] text-blue-200/60 text-center mt-8">&copy; 2026 IndiaBizzness. All Rights Reserved.</div>
         </div>
 
-        {/* --- RIGHT SIDE (Forms) --- */}
+        {/* --- RIGHT FORMS --- */}
         <div className="w-full md:w-7/12 p-6 pt-16 md:p-12 bg-white relative flex flex-col justify-center overflow-y-auto max-h-[90vh] md:max-h-full custom-scrollbar">
           
-          {/* VIEW 1: LOGIN */}
           {view === 'login' && (
             <div className="animate-in slide-in-from-right-8 duration-300">
                 <h3 className="text-2xl md:text-3xl font-bold text-slate-800 mb-6">Sign In</h3>
@@ -249,7 +268,6 @@ const AuthPage = () => {
             </div>
           )}
 
-          {/* VIEW 2: REGISTER */}
           {view === 'register' && (
              <div className="animate-in slide-in-from-right-8 duration-300">
                 <h3 className="text-2xl md:text-3xl font-bold text-slate-800 mb-4">Create Account</h3>
@@ -275,25 +293,62 @@ const AuthPage = () => {
              </div>
           )}
 
-          {/* VIEW 3: VERIFY REGISTRATION OTP */}
-          {view === 'verify_reg_otp' && (
-             <div className="animate-in slide-in-from-right-8 duration-300 text-center">
-                <div className="bg-green-50 w-16 h-16 md:w-20 md:h-20 rounded-full flex items-center justify-center mx-auto mb-6 text-green-600"><Mail size={32} className="md:w-9 md:h-9"/></div>
-                <h3 className="text-2xl font-bold text-slate-800 mb-2">Check Your Email</h3>
-                <p className="text-gray-500 text-sm mb-8">We sent a verification code to <br/><span className="font-bold text-slate-800 text-base">{formData.email}</span></p>
-                <form onSubmit={handleVerifyRegister} className="space-y-6 max-w-xs mx-auto">
-                    <input name="otp" type="text" maxLength="4" placeholder="0000" required value={formData.otp} onChange={handleChange} className="w-full text-center text-3xl md:text-4xl tracking-[15px] font-bold p-3 md:p-4 border-2 border-gray-200 rounded-2xl focus:border-[#2F3293] outline-none text-[#2F3293]" autoFocus />
-                    <button disabled={loading} className="w-full bg-[#2F3293] text-white font-bold py-3.5 rounded-lg shadow-lg hover:bg-[#1a1c5e] transition-all">{loading ? 'Verifying...' : 'Verify OTP & Login'}</button>
-                </form>
-                <div className="mt-8 flex flex-col items-center gap-3">
-                    <p className="text-xs text-gray-400">Didn't receive code?</p>
-                    <button onClick={() => handleResend('register')} disabled={timer > 0 || loading} className={`text-sm font-bold flex items-center gap-2 px-4 py-2 rounded-full transition-all ${timer > 0 ? 'bg-gray-100 text-gray-400 cursor-not-allowed' : 'bg-orange-50 text-[#ff6a00] hover:bg-orange-100'}`}>{timer > 0 ? <><Clock size={16}/> Resend in {timer}s</> : "Resend OTP Now"}</button>
+          {view === 'verify_dual' && (
+             <div className="animate-in slide-in-from-right-8 duration-300">
+                <h3 className="text-2xl font-bold text-slate-800 mb-2">Verify Your Account</h3>
+                <p className="text-sm text-gray-500 mb-6">Enter OTPs sent to <span className="font-bold">{formData.email}</span> and <span className="font-bold">+91 {formData.phone}</span></p>
+
+                <div className="space-y-4">
+                    {/* Email Verification Block */}
+                    <div className={`p-4 border rounded-xl transition-all ${verificationStatus.email ? 'bg-green-50 border-green-200' : 'bg-white border-gray-200'}`}>
+                        <div className="flex justify-between items-center mb-2">
+                            <div className="flex items-center gap-2 text-sm font-bold text-slate-700">
+                                <Mail size={16} className="text-[#2F3293]"/> Email Verification
+                            </div>
+                            {verificationStatus.email && <CheckCircle size={18} className="text-green-600"/>}
+                        </div>
+                        {!verificationStatus.email && (
+                            <div className="flex gap-2">
+                                <input type="text" placeholder="Email OTP" maxLength={4} className="flex-1 p-2 border rounded-lg text-center font-bold tracking-widest outline-none focus:border-[#2F3293]" value={otpData.emailOtp} onChange={(e)=>setOtpData({...otpData, emailOtp: e.target.value})} />
+                                <button onClick={handleVerifyEmail} className="bg-slate-900 text-white px-4 py-2 rounded-lg text-xs font-bold hover:bg-slate-800">Verify</button>
+                            </div>
+                        )}
+                        {!verificationStatus.email && (
+                            <button onClick={() => handleResend('email')} className="text-[10px] text-orange-500 font-bold mt-2 hover:underline">Resend Email OTP</button>
+                        )}
+                    </div>
+
+                    {/* Mobile Verification Block */}
+                    <div className={`p-4 border rounded-xl transition-all ${verificationStatus.mobile ? 'bg-green-50 border-green-200' : 'bg-white border-gray-200'}`}>
+                        <div className="flex justify-between items-center mb-2">
+                            <div className="flex items-center gap-2 text-sm font-bold text-slate-700">
+                                <Smartphone size={16} className="text-[#2F3293]"/> Mobile Verification
+                            </div>
+                            {verificationStatus.mobile && <CheckCircle size={18} className="text-green-600"/>}
+                        </div>
+                        {!verificationStatus.mobile && (
+                            <div className="flex gap-2">
+                                <input type="text" placeholder="Mobile OTP" maxLength={4} className="flex-1 p-2 border rounded-lg text-center font-bold tracking-widest outline-none focus:border-[#2F3293]" value={otpData.mobileOtp} onChange={(e)=>setOtpData({...otpData, mobileOtp: e.target.value})} />
+                                <button onClick={handleVerifyMobile} className="bg-slate-900 text-white px-4 py-2 rounded-lg text-xs font-bold hover:bg-slate-800">Verify</button>
+                            </div>
+                        )}
+                        {!verificationStatus.mobile && (
+                            <button onClick={() => handleResend('mobile')} className="text-[10px] text-orange-500 font-bold mt-2 hover:underline">Resend Mobile OTP</button>
+                        )}
+                    </div>
                 </div>
-                <button onClick={() => setView('register')} className="mt-6 text-xs text-gray-400 hover:text-gray-600 flex items-center justify-center gap-1"><ArrowLeft size={14}/> Wrong Email? Go Back</button>
+
+                <button 
+                    onClick={handleFinalizeRegistration} 
+                    disabled={!verificationStatus.email && !verificationStatus.mobile}
+                    className="w-full mt-8 bg-[#ff6a00] hover:bg-[#e65100] text-white py-3.5 rounded-lg font-bold shadow-lg disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2"
+                >
+                    Continue to Dashboard <ArrowRight size={18}/>
+                </button>
+                <p className="text-[10px] text-center text-gray-400 mt-3">*Verify at least one method to continue</p>
              </div>
           )}
 
-          {/* VIEW 4: FORGOT PASSWORD (EMAIL) */}
           {view === 'forgot_email' && (
              <div className="animate-in slide-in-from-right-8 duration-300">
                 <button onClick={() => setView('login')} className="text-sm text-gray-500 hover:text-[#2F3293] flex items-center gap-1 mb-6"><ArrowLeft size={16}/> Back to Login</button>
@@ -306,7 +361,6 @@ const AuthPage = () => {
              </div>
           )}
 
-          {/* VIEW 5: FORGOT PASSWORD (OTP) */}
           {view === 'forgot_otp' && (
              <div className="animate-in slide-in-from-right-8 duration-300 text-center">
                 <div className="bg-orange-50 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 text-[#ff6a00]"><KeyRound size={32}/></div>
@@ -316,12 +370,11 @@ const AuthPage = () => {
                     <input name="otp" type="text" maxLength="4" placeholder="0000" required value={formData.otp} onChange={handleChange} className="w-full text-center text-3xl tracking-[12px] font-bold p-4 border-2 border-gray-200 rounded-2xl focus:border-[#ff6a00] text-[#2F3293]" autoFocus />
                     <button disabled={loading} className="w-full bg-[#2F3293] text-white font-bold py-3.5 rounded-lg">{loading ? "Verifying..." : "Verify OTP"}</button>
                 </form>
-                <div className="mt-6 text-center"><button onClick={() => handleResend('forgot')} disabled={timer > 0} className={`text-sm font-bold ${timer > 0 ? 'text-gray-400' : 'text-[#ff6a00] hover:underline'}`}>{timer > 0 ? `Resend in ${timer}s` : "Resend OTP"}</button></div>
+                <div className="mt-6 text-center"><button onClick={() => handleResend('email')} disabled={timer > 0} className={`text-sm font-bold ${timer > 0 ? 'text-gray-400' : 'text-[#ff6a00] hover:underline'}`}>{timer > 0 ? `Resend in ${timer}s` : "Resend OTP"}</button></div>
                 <button onClick={() => setView('forgot_email')} className="mt-6 text-xs text-gray-400 hover:text-gray-600 flex items-center justify-center gap-1"><ArrowLeft size={14}/> Change Email</button>
              </div>
           )}
 
-          {/* VIEW 6: NEW PASSWORD */}
           {view === 'forgot_new_pass' && (
              <div className="animate-in slide-in-from-right-8 duration-300">
                 <h3 className="text-2xl font-bold text-slate-800 mb-2">Set New Password</h3>

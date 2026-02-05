@@ -2,163 +2,163 @@ const db = require('../config/db');
 
 class User {
 
-  // ==================================================
-  //                FIND USER METHODS
-  // ==================================================
-
-  // 1. Find by Email (Login aur Register check ke liye)
   static async findByEmail(email) {
-    // Old DB me 'user_id' ya 'email' column hai. Hum '*' le rahe hain taaki 'passwd' mile.
     const [rows] = await db.execute('SELECT * FROM registration WHERE email = ?', [email]);
     return rows[0];
   }
 
-  // 2. Find by ID (Profile aur Dashboard ke liye)
+  // 2. Find by Phone
+  static async findByPhone(phone) {
+    const [rows] = await db.execute('SELECT * FROM registration WHERE phno = ?', [phone]);
+    return rows[0];
+  }
+
   static async findById(id) {
-    // Yahan hum Database ke columns ko Frontend friendly naamon me convert kar rahe hain
-    // registration_id -> id
-    // phno -> phone
-    // passwd ko select nahi karenge security ke liye
     const query = `
       SELECT u.registration_id as id, 
              u.name, 
              u.email, 
-             u.phno as phone, 
+             u.phno,                -- ✅ Direct Column Name
+             u.alt_phone,  
+             u.alt_email,  
              u.company_name, 
+             u.business_category, 
              u.city, 
              u.state, 
+             u.country,
              u.address,
              u.pin as pincode,
+             
+             u.office_address, 
+             u.office_state, 
+             u.office_city, 
+             u.office_pincode, 
+             
              u.gst_number,
              u.website,
-             u.det as description,
+             u.description,       
+             u.record_date,         -- ✅ Direct Column Name
+             
+             u.main_products, 
+             u.image, 
              u.is_verified,
              u.role,
-             p.tier as plan_name,          
-             p.product_limit, 
-             p.lead_limit
+             u.profile_score,
+             p.tier as plan_name
       FROM registration u
-      LEFT JOIN membership_plan p ON u.plan_id = p.id
+      LEFT JOIN plans p ON u.plan_id = p.id
       WHERE u.registration_id = ?
     `;
     const [rows] = await db.execute(query, [id]);
     return rows[0];
   }
 
-  // ==================================================
-  //              USER CREATION & REGISTRATION
-  // ==================================================
-
-  // 3. Create User (OTP ke sath Naya Registration)
-  static async create(userData) {
-    const { name, email, phone, password, otp, otpExpires } = userData;
-
-    // Mapping: phone -> phno, password -> passwd
-    const sql = `
-      INSERT INTO registration 
-      (name, email, phno, passwd, otp, otp_expires, is_verified, plan_id, T_stamp, company_name) 
-      VALUES (?, ?, ?, ?, ?, ?, 0, 1, NOW(), '')
-    `;
-    
-    return db.execute(sql, [name, email, phone, password, otp, otpExpires]);
-  }
-
-  // 4. Re-Register (Agar user verify nahi hua tha)
-  static async updateForReRegister(email, userData) {
-     const { name, phone, password, otp, otpExpires } = userData;
-     const sql = `
-        UPDATE registration 
-        SET name=?, phno=?, passwd=?, otp=?, otp_expires=?, T_stamp=NOW() 
-        WHERE email=?
-     `;
-     return db.execute(sql, [name, phone, password, otp, otpExpires, email]);
-  }
-
-  // ==================================================
-  //                 AUTH UTILITIES
-  // ==================================================
-
-  // 5. Verify User
-  static async verifyUser(email) {
-    return db.execute(
-      'UPDATE registration SET is_verified = 1, otp = NULL, otp_expires = NULL WHERE email = ?', 
-      [email]
-    );
-  }
-
-  // 6. Update OTP
-  static async updateOtp(email, otp, expires) {
-    return db.execute(
-      'UPDATE registration SET otp = ?, otp_expires = ? WHERE email = ?', 
-      [otp, expires, email]
-    );
-  }
-
-  // 7. Update Password (Reset ya Upgrade ke liye)
-  static async updatePassword(identifier, hashedPassword) {
-    // Agar number hai to ID hai, string hai to Email hai
-    if (isNaN(identifier)) {
-        // Email based (Forgot Password)
-        return db.execute(
-            'UPDATE registration SET passwd = ?, otp = NULL, otp_expires = NULL WHERE email = ?', 
-            [hashedPassword, identifier]
-        );
-    } else {
-        // ID based (Legacy Upgrade)
-        return db.execute(
-            'UPDATE registration SET passwd = ? WHERE registration_id = ?', 
-            [hashedPassword, identifier]
-        );
-    }
-  }
-
-  // ==================================================
-  //              MEMBERSHIP / PLANS
-  // ==================================================
-
-  static async assignPlan(userId, planId) {
-    return db.execute(
-      `UPDATE registration SET plan_id = ? WHERE registration_id = ?`,
-      [planId, userId]
-    );
-  }
-
-  // ==================================================
-  //                 PROFILE UPDATES
-  // ==================================================
-
+  // ✅ 4. Update Profile
   static async updateProfile(id, data) {
     const fields = [];
     const values = [];
-
-    // Frontend fields ko DB columns se map karna
+    
+    // Database Column : Frontend Value
     const columnMapping = {
-        'name': 'name',
-        'phone': 'phno',
-        'company_name': 'company_name',
-        'city': 'city',
-        'state': 'state',
-        'address': 'address',
-        'pincode': 'pin', 
-        'gst_number': 'gst_number',
-        'website': 'website',
-        'description': 'det',
-        'alt_phone': 'mobile_alt', // Agar column hai to
-        'alt_email': 'email_alt'   // Agar column hai to
+        'name': data.name,
+        'phno': data.phone,               // ✅ Maps 'phone' from frontend to 'phno' in DB
+        'alt_phone': data.alt_phone,
+        'alt_email': data.alt_email,
+        'company_name': data.company_name,
+        'business_category': data.business_category,
+        'gst_number': data.gst_number,
+        'website': data.website,
+        'main_products': data.main_products,
+        'description': data.description,
+        'record_date': data.date,         // ✅ Maps 'date' from frontend to 'record_date' in DB
+        
+        'address': data.address,
+        'city': data.city,
+        'state': data.state,
+        'country': data.country,
+        'pin': data.pincode,
+
+        'office_address': data.office_address,
+        'office_state': data.office_state,
+        'office_city': data.office_city,
+        'office_pincode': data.office_pincode,
+        'image': data.image
     };
 
-    Object.keys(data).forEach(key => {
-      if (columnMapping[key] && data[key] !== undefined) {
-        fields.push(`${columnMapping[key]} = ?`);
-        values.push(data[key]);
+    Object.keys(columnMapping).forEach(col => {
+      if (columnMapping[col] !== undefined) {
+        fields.push(`${col} = ?`);
+        values.push(columnMapping[col]);
       }
     });
 
     if (fields.length === 0) return null;
 
     values.push(id);
-    const query = `UPDATE registration SET ${fields.join(', ')} WHERE registration_id = ?`;
-    return db.execute(query, values);
+    return db.execute(`UPDATE registration SET ${fields.join(', ')} WHERE registration_id = ?`, values);
+  }
+
+
+
+
+  static async create(userData) {
+    const { name, email, phone, password, emailOtp, mobileOtp, otpExpires } = userData;
+    const sql = `
+      INSERT INTO registration 
+      (name, email, phno, passwd, otp, mobile_otp, otp_expires, mobile_otp_expires, is_verified, is_mobile_verified, plan_id, T_stamp, company_name, country) 
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 1, NOW(), '', 'India')
+    `;
+    return db.execute(sql, [name, email, phone, password, emailOtp, mobileOtp, otpExpires, otpExpires]);
+  }
+
+  static async updateForReRegister(email, userData) {
+     const { name, phone, password, emailOtp, mobileOtp, otpExpires } = userData;
+     const sql = `
+        UPDATE registration 
+        SET name=?, phno=?, passwd=?, otp=?, mobile_otp=?, otp_expires=?, mobile_otp_expires=?, T_stamp=NOW() 
+        WHERE email=?
+     `;
+     return db.execute(sql, [name, phone, password, emailOtp, mobileOtp, otpExpires, otpExpires, email]);
+  }
+
+
+  static async verifyEmail(email) {
+    return db.execute('UPDATE registration SET is_verified = 1, otp = NULL WHERE email = ?', [email]);
+  }
+
+  static async verifyMobile(phone) {
+    return db.execute('UPDATE registration SET is_mobile_verified = 1, mobile_otp = NULL WHERE phno = ?', [phone]);
+  }
+
+  static async updateOtp(identifier, otp, expires, type = 'email') {
+    if (type === 'mobile') {
+        return db.execute('UPDATE registration SET mobile_otp = ?, mobile_otp_expires = ? WHERE phno = ?', [otp, expires, identifier]);
+    } else {
+        return db.execute('UPDATE registration SET otp = ?, otp_expires = ? WHERE email = ?', [otp, expires, identifier]);
+    }
+  }
+
+
+  static async updatePassword(identifier, hashedPassword) {
+    if (isNaN(identifier)) {
+        return db.execute('UPDATE registration SET passwd = ?, otp = NULL, otp_expires = NULL WHERE email = ?', [hashedPassword, identifier]);
+    } else {
+        return db.execute('UPDATE registration SET passwd = ? WHERE registration_id = ?', [hashedPassword, identifier]);
+    }
+  }
+
+
+  // Updated to handle Expiry Date and Reset Leads
+  static async assignPlan(userId, planId, expiryDate) {
+    return db.execute(
+      `UPDATE registration 
+       SET plan_id = ?, 
+           plan_start_date = NOW(), 
+           plan_expiry_date = ?, 
+           leads_consumed = 0 
+       WHERE registration_id = ?`,
+      [planId, expiryDate, userId]
+    );
   }
 
   static async delete(id) {
@@ -166,13 +166,12 @@ class User {
   }
 
   // ==================================================
-  //              ADMIN FUNCTIONS
+  //                 ADMIN LIST
   // ==================================================
-
   static async getAllUsers(page, limit, search, role) {
     const offset = (page - 1) * limit;
     let sql = `
-        SELECT registration_id as id, name, email, phno as phone, company_name, is_verified 
+        SELECT registration_id as id, name, email, phno as phone, company_name, is_verified, is_mobile_verified, plan_id 
         FROM registration 
         WHERE 1=1
     `;
@@ -183,17 +182,26 @@ class User {
         params.push(`%${search}%`, `%${search}%`, `%${search}%`);
     }
 
+    // Role filter (optional)
+    if (role && role !== 'all') {
+        sql += ` AND role = ?`;
+        params.push(role);
+    }
+
     sql += ` ORDER BY registration_id DESC LIMIT ? OFFSET ?`;
     params.push(Number(limit), Number(offset));
 
     const [users] = await db.execute(sql, params);
 
-    // Count Total
     let countSql = `SELECT COUNT(*) as total FROM registration WHERE 1=1`;
     const countParams = [];
     if (search) {
         countSql += ` AND (name LIKE ? OR email LIKE ? OR phno LIKE ?)`;
         countParams.push(`%${search}%`, `%${search}%`, `%${search}%`);
+    }
+    if (role && role !== 'all') {
+        countSql += ` AND role = ?`;
+        countParams.push(role);
     }
     const [countRows] = await db.execute(countSql, countParams);
 

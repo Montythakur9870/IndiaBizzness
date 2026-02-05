@@ -2,116 +2,158 @@ const ParentCategory = require('../models/categoryModel');
 const fs = require('fs');
 const path = require('path');
 
-// Helper: Delete File
+// Helpers
+const toBoolInt = (val) => (val === 'true' || val === '1' || val === true || val === 1 ? 1 : 0);
+
 const deleteLocalFile = (relativePath) => {
     if (!relativePath) return;
     const filePath = path.join(__dirname, '..', relativePath);
-    try { if (fs.existsSync(filePath)) fs.unlinkSync(filePath); } catch (err) { console.error(err); }
+    try { 
+        if (fs.existsSync(filePath)) fs.unlinkSync(filePath); 
+    } catch (err) { console.error("File deletion error:", err); }
 };
 
-// Helper: Generate Slug
-const generateSlug = (text) => text.toString().toLowerCase().replace(/\s+/g, '-').replace(/[^\w\-]+/g, '').replace(/\-\-+/g, '-').replace(/^-+/, '').replace(/-+$/, '');
+const generateSlug = (text) => 
+    text.toString().toLowerCase()
+        .replace(/\s+/g, '-')
+        .replace(/[^\w\-]+/g, '')
+        .replace(/\-\-+/g, '-')
+        .replace(/^-+/, '')
+        .replace(/-+$/, '');
 
-// --- 1. GET ALL ---
+// Get All
 exports.getAllCategories = async (req, res) => {
     try {
-        const { mainCategoryId, search } = req.query;
-        const categories = await ParentCategory.getAll(mainCategoryId, search);
-        res.status(200).json({ success: true, count: categories.length, categories });
+        let { page, search, status, limit } = req.query;
+        page = parseInt(page) || 1;
+        let limitVal = limit === 'all' ? 'all' : (parseInt(limit) || 20);
+
+        const result = await ParentCategory.getAll(page, limitVal, search, status);
+
+        res.status(200).json({
+            success: true,
+            categories: result.categories,
+            pagination: {
+                currentPage: page,
+                totalPages: limitVal === 'all' ? 1 : Math.ceil(result.total / limitVal),
+                totalRecords: result.total
+            }
+        });
     } catch (error) {
-        res.status(500).json({ success: false, error: error.message });
+        console.error("Controller Error:", error);
+        res.status(500).json({ success: false, message: "Server Error" });
     }
 };
 
-// --- 2. GET BY ID ---
+// Get By ID
 exports.getCategoryById = async (req, res) => {
     try {
         const category = await ParentCategory.getById(req.params.id);
-        if (!category) return res.status(404).json({ message: "Category Not Found" });
+        if (!category) return res.status(404).json({ success: false, message: "Category Not Found" });
         res.status(200).json({ success: true, category });
     } catch (error) {
         res.status(500).json({ success: false, error: error.message });
     }
 };
 
-// --- 3. CREATE ---
-exports.addCategory = async (req, res) => {
+// Get By Slug
+exports.getCategoryBySlug = async (req, res) => {
     try {
-        const { mainCategoryId, name, description, slug, isActive, topmenu } = req.body;
-        
-        let imagePath = req.files?.['categoryImage']?.[0]?.path.replace(/\\/g, '/') || null;
-        let bannerPath = req.files?.['categoryBanner']?.[0]?.path.replace(/\\/g, '/') || null;
-
-        let finalSlug = slug ? generateSlug(slug) : generateSlug(name);
-        
-        await ParentCategory.create({
-            main_category_id: mainCategoryId,
-            name, 
-            slug: finalSlug, 
-            image: imagePath, 
-            icon: bannerPath, // Map Banner -> Icon
-            description,
-            display_flag: (isActive === 'true' || isActive === '1') ? 1 : 0,
-            topmenu: (topmenu === 'true' || topmenu === '1') ? 1 : 0
-        });
-
-        res.status(201).json({ success: true, message: "Parent Category Created" });
+        const category = await ParentCategory.getBySlug(req.params.slug);
+        if (!category) return res.status(404).json({ success: false, message: "Category Not Found" });
+        res.status(200).json({ success: true, category });
     } catch (error) {
         res.status(500).json({ success: false, error: error.message });
     }
 };
 
-// --- 4. UPDATE ---
+// ✅ CREATE CATEGORY
+exports.createCategory = async (req, res) => {
+    try {
+        const { name, slug, description, type, is_active, show_on_home, home_sort_index } = req.body;
+
+        // Files handle karo (agar nahi hai to null)
+        let imagePath = req.files?.['image']?.[0]?.path.replace(/\\/g, '/') || null;
+        let iconPath = req.files?.['icon']?.[0]?.path.replace(/\\/g, '/') || null;
+
+        let finalSlug = slug ? generateSlug(slug) : generateSlug(name);
+
+        await ParentCategory.create({
+            name,
+            slug: finalSlug,
+            description: description || null,
+            type: type || 'product',
+            image: imagePath,
+            icon: iconPath,
+            is_active: toBoolInt(is_active),
+            show_on_home: toBoolInt(show_on_home),
+            // 🔥 FIX: Passing Sort Index
+            home_sort_index: home_sort_index ? parseInt(home_sort_index) : 999 
+        });
+
+        res.status(201).json({ success: true, message: "Category Created Successfully" });
+    } catch (error) {
+        console.error("Create Error:", error);
+        res.status(500).json({ success: false, error: error.message });
+    }
+};
+
+// ✅ UPDATE CATEGORY
 exports.updateCategory = async (req, res) => {
     try {
         const { id } = req.params;
-        const { mainCategoryId, name, description, slug, isActive, topmenu } = req.body;
+        const { name, slug, description, type, is_active, show_on_home, home_sort_index } = req.body;
 
-        const oldCat = await ParentCategory.getById(id);
-        if (!oldCat) return res.status(404).json({ message: "Not Found" });
+        const oldCategory = await ParentCategory.getById(id);
+        if (!oldCategory) return res.status(404).json({ message: "Category not found" });
 
-        let imagePath = oldCat.image;
-        if (req.files?.['categoryImage']) {
-            deleteLocalFile(oldCat.image);
-            imagePath = req.files['categoryImage'][0].path.replace(/\\/g, '/');
+        // Update logic for files
+        let imagePath = undefined; 
+        let iconPath = undefined;
+
+        if (req.files?.['image']) {
+            if (oldCategory.image) deleteLocalFile(oldCategory.image);
+            imagePath = req.files['image'][0].path.replace(/\\/g, '/');
         }
 
-        let iconPath = oldCat.icon;
-        if (req.files?.['categoryBanner']) {
-            deleteLocalFile(oldCat.icon);
-            iconPath = req.files['categoryBanner'][0].path.replace(/\\/g, '/');
+        if (req.files?.['icon']) {
+            if (oldCategory.icon) deleteLocalFile(oldCategory.icon);
+            iconPath = req.files['icon'][0].path.replace(/\\/g, '/');
         }
 
-        let newSlug = slug ? generateSlug(slug) : (name ? generateSlug(name) : oldCat.slug);
+        let finalSlug = slug ? generateSlug(slug) : (name ? generateSlug(name) : oldCategory.slug);
 
         await ParentCategory.update(id, {
-            main_category_id: mainCategoryId || oldCat.main_category_id,
-            name: name || oldCat.name,
-            slug: newSlug,
+            name: name || oldCategory.name,
+            slug: finalSlug,
+            description: description !== undefined ? (description || null) : oldCategory.description,
+            type: type || oldCategory.type,
             image: imagePath,
             icon: iconPath,
-            description: description || oldCat.description,
-            display_flag: isActive !== undefined ? ((isActive === 'true' || isActive === '1') ? 1 : 0) : oldCat.display_flag,
-            topmenu: topmenu !== undefined ? ((topmenu === 'true' || topmenu === '1') ? 1 : 0) : oldCat.topmenu
+            is_active: is_active !== undefined ? toBoolInt(is_active) : oldCategory.is_active,
+            show_on_home: show_on_home !== undefined ? toBoolInt(show_on_home) : oldCategory.show_on_home,
+            // 🔥 FIX: Updating Sort Index
+            home_sort_index: home_sort_index !== undefined ? parseInt(home_sort_index) : oldCategory.home_sort_index
         });
 
-        res.json({ success: true, message: "Parent Category Updated" });
+        res.json({ success: true, message: "Category Updated Successfully" });
     } catch (error) {
+        console.error("Update Error:", error);
         res.status(500).json({ success: false, error: error.message });
     }
 };
 
-// --- 5. DELETE ---
+// DELETE CATEGORY
 exports.deleteCategory = async (req, res) => {
     try {
-        const { id } = req.params;
-        const oldCat = await ParentCategory.getById(id);
-        if (oldCat) {
-            deleteLocalFile(oldCat.image);
-            deleteLocalFile(oldCat.icon);
-        }
-        await ParentCategory.delete(id);
-        res.json({ success: true, message: "Parent Category Deleted" });
+        const category = await ParentCategory.getById(req.params.id);
+        if (!category) return res.status(404).json({ message: "Category not found" });
+
+        if (category.image) deleteLocalFile(category.image);
+        if (category.icon) deleteLocalFile(category.icon);
+
+        await ParentCategory.delete(req.params.id);
+        res.json({ success: true, message: "Category Deleted Successfully" });
     } catch (error) {
         res.status(500).json({ success: false, error: error.message });
     }

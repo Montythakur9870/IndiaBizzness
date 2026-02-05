@@ -1,9 +1,11 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { toast } from 'react-hot-toast';
-// Nayi API file import karein
 import { 
-  loginUser, registerUser, verifyOtp, resendOtp, 
-  forgotPassword, verifyForgotOtp, resetPassword 
+  loginUser, 
+  forgotPassword, 
+  verifyForgotOtp, 
+  resetPassword,
+  getMyProfileApi // ✅ Import Profile API to sync latest role
 } from '../service/api';
 
 const AuthContext = createContext(null);
@@ -12,25 +14,34 @@ export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  // Load User on Startup
+  // Load User on Startup (Updated to Fetch from DB)
   useEffect(() => {
-    const checkUserLoggedIn = () => {
-      const storedUser = localStorage.getItem('user');
+    const checkUserLoggedIn = async () => {
       const token = localStorage.getItem('token');
       
-      if (storedUser && token) {
-        setUser(JSON.parse(storedUser));
-        // Note: Axios interceptor ab token khud handle karega, yahan set karne ki zarurat nahi
+      if (token) {
+        try {
+            // ✅ Database se latest details lao
+            const res = await getMyProfileApi();
+            if(res.data.success) {
+                setUser(res.data.user); // Update state with fresh DB data
+                localStorage.setItem('user', JSON.stringify(res.data.user)); // Update LocalStorage
+            }
+        } catch (error) {
+            console.error("Session Expired or Invalid Token");
+            localStorage.clear();
+            setUser(null);
+        }
       }
       setLoading(false);
     };
+    
     checkUserLoggedIn();
   }, []);
 
   // --- LOGIN ---
   const login = async (email, password) => {
     try {
-      // API Call using service file
       const res = await loginUser({ email, password });
       
       const { token, user } = res.data;
@@ -46,46 +57,13 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  // --- REGISTER STEP 1 ---
-  const registerStep1 = async (userData) => {
-    try {
-      const res = await registerUser(userData);
-      toast.success(res.data.message);
-      return true;
-    } catch (error) {
-      toast.error(error.response?.data?.message || "Registration Failed");
-      return false;
-    }
-  };
-
-  // --- REGISTER STEP 2: VERIFY ---
-  const verifyAndRegister = async (email, otp) => {
-    try {
-      const res = await verifyOtp({ email, otp });
-      
-      const { token, user } = res.data;
-      localStorage.setItem('token', token);
-      localStorage.setItem('user', JSON.stringify(user));
-      
-      setUser(user);
-      toast.success("Account Verified Successfully!");
-      return user;
-    } catch (error) {
-      toast.error(error.response?.data?.message || "Invalid OTP");
-      return null;
-    }
-  };
-
-  // --- RESEND OTP ---
-  const handleResendOtp = async (email, type) => {
-      try {
-          await resendOtp({ email, type });
-          toast.success("OTP Resent Successfully!");
-          return true;
-      } catch (error) {
-          toast.error("Could not resend OTP");
-          return false;
-      }
+  // --- LOGOUT ---
+  const logout = () => {
+    localStorage.clear();
+    setUser(null);
+    toast.success("Logged out");
+    // Optional: Window reload to clear all states completely
+    window.location.href = '/login'; 
   };
 
   // --- FORGOT PASSWORD STEP 1 ---
@@ -124,18 +102,15 @@ export const AuthProvider = ({ children }) => {
       }
   };
 
-  const logout = () => {
-    localStorage.clear();
-    setUser(null);
-    toast.success("Logged out");
-  };
-
   return (
     <AuthContext.Provider value={{ 
-        user, loading, login, logout,
-        registerStep1, verifyAndRegister, 
-        resendOtp: handleResendOtp,
-        sendForgotOtp, verifyForgotOtp: verifyForgotOtpCall, resetPassword: resetPasswordCall
+        user, 
+        loading, 
+        login, 
+        logout,
+        sendForgotOtp, 
+        verifyForgotOtp: verifyForgotOtpCall, 
+        resetPassword: resetPasswordCall
     }}>
       {children}
     </AuthContext.Provider>

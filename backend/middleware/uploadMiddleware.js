@@ -2,6 +2,7 @@ const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
 
+// Helper function to ensure folder exists
 const ensureFolderExists = (dir) => {
     if (!fs.existsSync(dir)){
         fs.mkdirSync(dir, { recursive: true });
@@ -13,52 +14,59 @@ const storage = multer.diskStorage({
         let uploadPath = 'uploads/';
 
         switch (file.fieldname) {
+    case 'bannerImage': // Correct
+        uploadPath += 'homebanner/';
+        break;
+
             case 'categoryImage':
-                uploadPath += 'category/';
-                break;
             case 'categoryBanner':
-                uploadPath += 'categorybanner/';
+            case 'banner': 
+            case 'icon': 
+                uploadPath += 'categoryimages/';
                 break;
-            
-            // ✅ Updated Logic for Image Field
+
             case 'image':
-                // Agar URL me 'reviews' hai to reviews folder me dalo
                 if (req.originalUrl.includes('reviews')) {
                     uploadPath += 'reviews/';
                 } else {
-                    uploadPath += 'subcategory/';
+                    uploadPath += 'categoryimages/';
                 }
                 break;
 
-            case 'banner':
-                uploadPath += 'subcategorybanner/';
-                break;
             case 'userImage':
                 uploadPath += 'users/';
                 break;
+
             case 'cityImage':
                 uploadPath += 'cities/';
                 break;
-            case 'images':
-                uploadPath += 'products/';
+
+            case 'images': 
+                uploadPath += 'product/';
                 break;
+
             case 'brochure':
                 uploadPath += 'brochures/';
                 break;
+            
+            // Default
             default:
                 uploadPath += 'others/';
                 break;
         }
 
+        // Folder ensure karein aur path set karein
         ensureFolderExists(path.join(__dirname, '..', uploadPath));
         cb(null, uploadPath);
     },
     filename: function (req, file, cb) {
+        // Unique Filename: Timestamp + Random Number + Extension
         const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
         cb(null, uniqueSuffix + path.extname(file.originalname));
     }
 });
 
+// File Validation
 const fileFilter = (req, file, cb) => {
     if (file.fieldname === 'brochure') {
         if (file.mimetype === 'application/pdf') {
@@ -81,7 +89,7 @@ const fileFilter = (req, file, cb) => {
 
 const upload = multer({
     storage: storage,
-    limits: { fileSize: 1024 * 1024 * 10 },
+    limits: { fileSize: 1024 * 1024 * 2 }, // 🔥 Limit: 2MB (Strictly enforced here)
     fileFilter: fileFilter
 });
 
