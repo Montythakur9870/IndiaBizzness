@@ -2,7 +2,7 @@ const Product = require("../models/productModel");
 const fs = require('fs');
 const path = require('path');
 
-// ✅ 1. GET ALL PRODUCTS
+// ✅ 1. GET ALL PRODUCTS (Public)
 exports.getAllProducts = async (req, res) => {
   try {
     let { page, search, limit, minPrice, maxPrice, city, category, subcategory } = req.query;
@@ -20,7 +20,6 @@ exports.getAllProducts = async (req, res) => {
 
     const result = await Product.getAll(page, limit, filters);
 
-    // Data formatting
     const products = result.products.map(p => ({
         id: p.id,
         name: p.name,
@@ -62,7 +61,7 @@ exports.getProductBySlug = async (req, res) => {
     const formattedProduct = {
         ...product,
         name: product.name,
-        seller_name: product.name,
+        seller_name: product.name, // Or product.seller_name if available
         city: product.city_name || "India",
         description: product.description,
         feature: product.feature,
@@ -79,21 +78,43 @@ exports.getProductBySlug = async (req, res) => {
   }
 };
 
-// ✅ 3. SELLER PRODUCTS
+// ✅ 3. SELLER PRODUCTS (OPTIMIZED FOR DASHBOARD)
 exports.getMyProducts = async (req, res) => {
   try {
     const userId = req.user.id;
-    const products = await Product.getMyProducts(userId);
-    const formattedProducts = products.map((p) => ({
+    let { page, limit, search } = req.query;
+
+    page = parseInt(page) || 1;
+    limit = parseInt(limit) || 10; 
+    search = search || "";
+
+    // 🔥 Optimized Model Call
+    const result = await Product.getMyProducts(userId, page, limit, search);
+    
+    // Formatting
+    const formattedProducts = result.products.map((p) => ({
       id: p.id,
       name: p.name,
       price: p.price,
+      price_unit: p.p_unit, // ✅ Now fetching correct unit
       image: p.image,
       stock_status: p.quantity > 0 ? "In Stock" : "Out of Stock",
       is_active: p.status === "ok",
       slug: p.slug,
+      views: p.views || 0,
+      // category_name removed to avoid slow JOINs
     }));
-    res.status(200).json({ success: true, products: formattedProducts });
+
+    res.status(200).json({ 
+        success: true, 
+        products: formattedProducts,
+        pagination: {
+            currentPage: page,
+            limit: limit,
+            totalItems: result.total,
+            totalPages: Math.ceil(result.total / limit)
+        }
+    });
   } catch (error) {
     console.error("My Products Error:", error);
     res.status(500).json({ success: false, message: "Server Error" });
@@ -103,11 +124,15 @@ exports.getMyProducts = async (req, res) => {
 // ✅ 4. ADMIN PRODUCTS
 exports.getAllProductsAdmin = async (req, res) => {
   try {
-    let { page, search, status, category } = req.query;
+    let { page, search, status, category, limit, sort } = req.query;
+    
     const finalStatus = status || category || "all";
     page = parseInt(page) || 1;
-    const limit = 20;
-    const result = await Product.getAdminAll(page, limit, search, finalStatus);
+    const limitVal = parseInt(limit) || 20; 
+    const sortOrder = sort || 'desc';
+
+    const result = await Product.getAdminAll(page, limitVal, search, finalStatus, sortOrder);
+    
     const products = result.products.map((p) => ({
       id: p.id,
       name: p.name,
@@ -118,32 +143,40 @@ exports.getAllProductsAdmin = async (req, res) => {
       seller_name: p.seller_name, 
       seller_id: p.seller_id,
       is_active: p.status === "ok" ? 1 : 0,
+      is_top_deal: p.is_top_deal, 
+      is_verified: p.is_verified,
       slug: p.slug,
     }));
-    res.status(200).json({ success: true, products: products, pagination: { currentPage: page, totalPages: Math.ceil(result.total / limit), totalProducts: result.total } });
+
+    res.status(200).json({ 
+        success: true, 
+        products: products, 
+        pagination: { 
+            currentPage: page, 
+            limit: limitVal, 
+            totalPages: Math.ceil(result.total / limitVal), 
+            totalProducts: result.total 
+        } 
+    });
   } catch (error) {
     console.error("Admin Product Fetch Error:", error);
     res.status(500).json({ success: false, message: "Server Error" });
   }
 };
 
-// ✅ 1. ADD PRODUCT
+// ✅ ADD PRODUCT
 exports.addProduct = async (req, res) => {
   try {
     const userId = req.user.id;
     const imageFiles = req.files["images"] || [];
     const brochureFile = req.files["brochure"] ? req.files["brochure"][0] : null;
 
-    // 🔥 LOGIC 1: Manually adding 'product/' prefix before saving to DB
-    // Multer filename deta hai: '17823...jpg'
-    // Hum banayenge: 'product/17823...jpg'
-    
     let mainImage = null;
     let galleryImages = [];
 
     if (imageFiles.length > 0) {
-        mainImage = `product/${imageFiles[0].filename}`; // Prefix added
-        galleryImages = imageFiles.map((f) => `product/${f.filename}`); // Prefix added
+        mainImage = `product/${imageFiles[0].filename}`; 
+        galleryImages = imageFiles.map((f) => `product/${f.filename}`);
     }
 
     const brochurePath = brochureFile ? `brochures/${brochureFile.filename}` : null;
@@ -164,77 +197,74 @@ exports.addProduct = async (req, res) => {
   }
 };
 
-// ✅ 2. UPDATE PRODUCT
+// ✅ TOGGLE TOP DEAL
+exports.toggleTopDeal = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { is_top_deal } = req.body;
+        await Product.update(id, { is_top_deal });
+        res.json({ success: true, message: "Top Deal Status Updated" });
+    } catch (error) {
+        console.error("Toggle Top Deal Error:", error);
+        res.status(500).json({ success: false, message: "Toggle Failed" });
+    }
+};
+
+// ✅ VERIFY PRODUCT
+exports.verifyProduct = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { is_verified } = req.body;
+        await Product.update(id, { is_verified });
+        res.json({ success: true, message: "Verification Status Updated" });
+    } catch (error) {
+        console.error("Verify Error:", error);
+        res.status(500).json({ success: false, message: "Verification Failed" });
+    }
+};
+
+// ✅ UPDATE PRODUCT
 exports.updateProduct = async (req, res) => {
   try {
     const { id } = req.params;
     let updateData = { ...req.body };
 
-    // 1. Fetch Old Data to get old image path
     const oldProduct = await Product.findBySlugOrId(id);
     if (!oldProduct) return res.status(404).json({ success: false, message: "Product not found" });
 
-    // 2. Handle Gallery Images (Keep existing ones correctly)
     let finalGallery = [];
     if (req.body.existing_images) { 
-        try { 
-            finalGallery = JSON.parse(req.body.existing_images);
-        } catch (e) { finalGallery = []; } 
+        try { finalGallery = JSON.parse(req.body.existing_images); } catch (e) { finalGallery = []; } 
     }
 
-    // 3. Handle New Images (If Uploaded)
     if (req.files && req.files["images"] && req.files["images"].length > 0) {
-        
-        // A. Create new paths with 'product/' prefix
         const newPaths = req.files["images"].map(f => `product/${f.filename}`);
         finalGallery = [...finalGallery, ...newPaths];
-
-        // B. Set New Main Image
         updateData.image = newPaths[0];
         updateData.gallery_images = JSON.stringify(finalGallery);
 
-        // 🔥 LOGIC 2: DELETE OLD IMAGE
-        if (oldProduct.image) {
-            // Database mein path hai: "product/old_image.jpg"
-            // File System mein path hai: "uploads/product/old_image.jpg"
-            // Hum 'uploads' folder ke saath join karenge
-            
+        if (oldProduct.image && !finalGallery.includes(oldProduct.image)) {
             const oldImagePath = path.join(__dirname, '..', 'uploads', oldProduct.image);
-            
-            // File delete karein
-            if (fs.existsSync(oldImagePath)) {
-                fs.unlink(oldImagePath, (err) => {
-                    if (err) console.error("Failed to delete old image:", err);
-                    else console.log("Old image deleted:", oldImagePath);
-                });
-            } else {
-                console.log("Old file not found on server:", oldImagePath);
-            }
+            if (fs.existsSync(oldImagePath)) fs.unlink(oldImagePath, () => {});
         }
-
     } else {
-        // Agar nayi image nahi hai, to purani hi rakhein
         if (finalGallery.length > 0) {
              updateData.image = finalGallery[0];
              updateData.gallery_images = JSON.stringify(finalGallery);
-        } else {
-             // Agar user ne gallery khali kar di
-             if (req.body.existing_images) {
-                // Do nothing, logic handles it
-             } else {
-                // Agar existing_images field hi nahi aayi, matlab kuch change nahi hua image mein
-                // updateData.image aur gallery ko update mat karo
-                delete updateData.image;
-                delete updateData.gallery_images;
-             }
+        } else if (req.body.existing_images) {
+             updateData.image = null;
+             updateData.gallery_images = JSON.stringify([]);
         }
     }
 
-    // 4. Handle Brochure Update
     if (req.files && req.files["brochure"]) { 
         updateData.brochure_path = `brochures/${req.files["brochure"][0].filename}`;
-        
-        // Delete old brochure if exists
+        if (oldProduct.brochure_path) {
+             const oldBrochurePath = path.join(__dirname, '..', 'uploads', oldProduct.brochure_path);
+             if (fs.existsSync(oldBrochurePath)) fs.unlinkSync(oldBrochurePath);
+        }
+    } else if (req.body.remove_brochure === "true") {
+        updateData.brochure_path = null;
         if (oldProduct.brochure_path) {
              const oldBrochurePath = path.join(__dirname, '..', 'uploads', oldProduct.brochure_path);
              if (fs.existsSync(oldBrochurePath)) fs.unlinkSync(oldBrochurePath);
@@ -250,20 +280,18 @@ exports.updateProduct = async (req, res) => {
   }
 };
 
-// ✅ 3. DELETE PRODUCT
+// ✅ DELETE PRODUCT
 exports.deleteProduct = async (req, res) => {
   try {
     const { id } = req.params;
     
     const product = await Product.findBySlugOrId(id);
     
-    // Delete Main Image
     if(product && product.image) {
          const imagePath = path.join(__dirname, '..', 'uploads', product.image);
          if (fs.existsSync(imagePath)) fs.unlink(imagePath, () => {});
     }
 
-    // Delete Gallery Images (Optional, agar gallery clean karni ho)
     if(product && product.gallery_images) {
         try {
             const gallery = JSON.parse(product.gallery_images);
@@ -282,3 +310,24 @@ exports.deleteProduct = async (req, res) => {
   }
 };
 
+// ✅ GET TOP DEALS CONTROLLER
+exports.getTopDeals = async (req, res) => {
+  try {
+    const limit = 10; 
+    const products = await Product.getTopDeals(limit);
+    const formattedProducts = products.map(p => ({
+        ...p,
+        city: p.city_name || "India",
+    }));
+
+    res.status(200).json({
+      success: true,
+      count: products.length,
+      products: formattedProducts
+    });
+
+  } catch (error) {
+    console.error("Top Deals Error:", error);
+    res.status(500).json({ success: false, message: "Server Error" });
+  }
+};

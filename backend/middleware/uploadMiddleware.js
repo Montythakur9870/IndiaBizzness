@@ -14,9 +14,13 @@ const storage = multer.diskStorage({
         let uploadPath = 'uploads/';
 
         switch (file.fieldname) {
-    case 'bannerImage': // Correct
-        uploadPath += 'homebanner/';
-        break;
+            case 'bannerImage':
+                uploadPath += 'homebanner/';
+                break;
+
+            case 'blogImage': // 🔥 ADDED FOR BLOGS
+                uploadPath += 'blogimages/blog/';
+                break;
 
             case 'categoryImage':
             case 'categoryBanner':
@@ -28,6 +32,8 @@ const storage = multer.diskStorage({
             case 'image':
                 if (req.originalUrl.includes('reviews')) {
                     uploadPath += 'reviews/';
+                } else if (req.originalUrl.includes('blogs')) { // Fallback if fieldname matches generic 'image'
+                    uploadPath += 'blogs/';
                 } else {
                     uploadPath += 'categoryimages/';
                 }
@@ -49,24 +55,20 @@ const storage = multer.diskStorage({
                 uploadPath += 'brochures/';
                 break;
             
-            // Default
             default:
                 uploadPath += 'others/';
                 break;
         }
 
-        // Folder ensure karein aur path set karein
         ensureFolderExists(path.join(__dirname, '..', uploadPath));
         cb(null, uploadPath);
     },
     filename: function (req, file, cb) {
-        // Unique Filename: Timestamp + Random Number + Extension
         const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
         cb(null, uniqueSuffix + path.extname(file.originalname));
     }
 });
 
-// File Validation
 const fileFilter = (req, file, cb) => {
     if (file.fieldname === 'brochure') {
         if (file.mimetype === 'application/pdf') {
@@ -89,7 +91,7 @@ const fileFilter = (req, file, cb) => {
 
 const upload = multer({
     storage: storage,
-    limits: { fileSize: 1024 * 1024 * 2 }, // 🔥 Limit: 2MB (Strictly enforced here)
+    limits: { fileSize: 1024 * 1024 * 5 }, // Increased to 5MB for high-res blog images
     fileFilter: fileFilter
 });
 

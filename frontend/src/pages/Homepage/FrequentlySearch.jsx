@@ -197,8 +197,7 @@ const FrequentlySearch = ({ onOpenDrawer }) => {
                             // 🔥 Pass 'banner' type to handle folder logic
                             src={getImageUrl(banner.image, 'banner')} 
                             alt="Banner" 
-                            className="w-full h-full object-cover cursor-pointer hover:opacity-95 transition-opacity" 
-                            onClick={() => navigate('/products')} 
+                            className="w-full h-full object-cover hover:opacity-95 transition-opacity" 
                           />
                        </div>
                     ))}

@@ -2,21 +2,25 @@ import React from 'react';
 import { NavLink } from 'react-router-dom';
 import { 
   LayoutDashboard, Users, ListTree, Settings, LogOut, 
-  X, ShieldAlert, ChevronLeft, ChevronRight ,Layers, ChartLine,
+  X, ShieldAlert, ChevronLeft, ChevronRight, Layers, ChartLine,
   LocateIcon,
-  File,
-  LucideAxis3D, 
+  LucideAxis3D,
+  Package, // 🔥 Imported Package icon for My Products
+  ShoppingBag // For Product Manager (All Products)
 } from 'lucide-react';
 import { FiFileText } from 'react-icons/fi';
 
 const AdminSidebar = ({ isOpen, isCollapsed, toggleCollapse, onClose, logout }) => {
   const menuItems = [
     { icon: LayoutDashboard, label: 'Admin Overview', path: '/admin' },
+    
+    // 🔥 NEW: Link for Admin's Own Products
+    { icon: Package, label: 'My Products', path: '/admin/my-products' }, 
+
+    { icon: ShoppingBag, label: 'Product Manager', path: '/admin/products' }, // Shows ALL Users' products
     { icon: ListTree, label: 'Category Manager', path: '/admin/categories' },
     { icon: Layers, label: 'Sub-Category Manager', path: '/admin/subcategories' },
     { icon: Users, label: 'Manage Users', path: '/admin/users' },
-    { icon: Layers, label: 'Product Manager', path: '/admin/products' },
-    { icon: ShieldAlert, label: 'Approvals', path: '/admin/approvals' },
     { icon: LucideAxis3D, label: 'Leads', path: '/admin/leads' },
     { icon : ChartLine, label: 'Plans', path: '/admin/plans' },
     { icon : FiFileText, label: 'Footer Links', path:'/admin/footer-links' },
@@ -33,7 +37,6 @@ const AdminSidebar = ({ isOpen, isCollapsed, toggleCollapse, onClose, logout }) 
       />
 
       {/* Sidebar Container */}
-      {/* CHANGE: Added 'overflow-x-hidden' here */}
       <div className={`
         fixed inset-y-0 left-0 z-50 bg-slate-900 text-white 
         transition-all duration-300 ease-in-out shadow-xl flex flex-col overflow-x-hidden
@@ -98,7 +101,7 @@ const AdminSidebar = ({ isOpen, isCollapsed, toggleCollapse, onClose, logout }) 
 
         {/* Footer Actions */}
         <div className="p-2 bg-slate-950 border-t border-slate-800 space-y-1 shrink-0">
-           
+            
            {/* Collapse Toggle */}
            <button 
              onClick={toggleCollapse}

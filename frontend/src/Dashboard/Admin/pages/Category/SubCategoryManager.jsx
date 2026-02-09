@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Upload, Plus, Search, Edit, Trash2, X, ChevronLeft, ChevronRight, Image as ImageIcon, RefreshCcw, Layers, Crown, ImagePlus, CheckCircle, XCircle } from 'lucide-react';
+import { Upload, Plus, Search, Edit, Trash2, X, ChevronLeft, ChevronRight, Image as ImageIcon, RefreshCcw, Layers, Crown, CheckCircle, XCircle, ImagePlus  } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 
 import { 
@@ -10,6 +10,8 @@ import {
     getCategories,
     SERVER_URL 
 } from '../../../../service/api';
+
+import TiptapEditor from '../../../../pages/TextEditor/TiptapEditor'; 
 
 const SubCategoryManager = () => {
     const [activeTab, setActiveTab] = useState('list');
@@ -28,7 +30,6 @@ const SubCategoryManager = () => {
 
     const LIMIT = 20;
 
-    // --- Helper: Get Full Image URL ---
     const getFullUrl = (dbPath) => {
         if (!dbPath) return null;
         const cleanPath = dbPath.replace(/\\/g, '/');
@@ -41,25 +42,21 @@ const SubCategoryManager = () => {
         setLoading(true);
         try {
             const res = await getSubCategories(page, search, '', LIMIT); 
-            
             if (res.data.success) {
-                // ✅ Backend now sends Sorted Data (DESC), so just set it directly
                 setSubCategories(res.data.subcategories || []);
                 setTotalPages(res.data.pagination?.totalPages || 1);
                 setTotalRecords(res.data.pagination?.totalRecords || 0);
             } else {
-                toast.error("API Error: " + res.data.message);
                 setSubCategories([]); 
             }
         } catch (error) { 
             console.error("Fetch Error:", error);
-        } 
-        finally { setLoading(false); }
+        } finally { setLoading(false); }
     };
 
     const fetchParents = async () => {
         try {
-            const res = await getCategories(1, '', 100); 
+            const res = await getCategories(1, '', 'all'); 
             if(res.data.success) {
                 setParentCategories(res.data.categories || []);
             }
@@ -88,7 +85,6 @@ const SubCategoryManager = () => {
         setActiveTab('edit'); 
     };
     
-    // ✅ Fix: Reset to page 1 to show new entries immediately
     const switchToList = () => { 
         setActiveTab('list'); 
         setEditingId(null); 
@@ -147,7 +143,7 @@ const SubCategoryManager = () => {
                                     <tr>
                                         <th className="px-6 py-4 font-semibold">Image</th>
                                         <th className="px-6 py-4 font-semibold">Name & Parent</th>
-                                        <th className="px-6 py-4 font-semibold">Type</th>
+                                        <th className="px-6 py-4 font-semibold">Attributes</th>
                                         <th className="px-6 py-4 font-semibold">Status</th>
                                         <th className="px-6 py-4 text-center font-semibold">Actions</th>
                                     </tr>
@@ -174,13 +170,19 @@ const SubCategoryManager = () => {
                                                     </div>
                                                 </td>
                                                 <td className="px-6 py-4">
-                                                    {item.is_premium_only === 1 ? (
-                                                        <span className="flex items-center w-fit gap-1 text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-1 rounded border border-amber-200">
-                                                            <Crown size={12} fill="currentColor"/> PREMIUM
-                                                        </span>
-                                                    ) : (
-                                                        <span className="text-[10px] font-bold text-slate-600 bg-slate-100 px-2 py-1 rounded border border-slate-200">FREE</span>
-                                                    )}
+                                                    <div className="flex flex-wrap gap-1">
+                                                        {item.is_premium === 1 && (
+                                                            <span className="flex items-center w-fit gap-1 text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-1 rounded border border-amber-200">
+                                                                <Crown size={10} fill="currentColor"/> Premium
+                                                            </span>
+                                                        )}
+                                                        {item.is_top === 1 && (
+                                                            <span className="text-[10px] font-bold text-purple-700 bg-purple-50 px-2 py-1 rounded border border-purple-200">Top</span>
+                                                        )}
+                                                        {item.is_featured === 1 && (
+                                                            <span className="text-[10px] font-bold text-blue-700 bg-blue-50 px-2 py-1 rounded border border-blue-200">Featured</span>
+                                                        )}
+                                                    </div>
                                                 </td>
                                                 <td className="px-6 py-4">
                                                     {item.is_active ? 
@@ -232,7 +234,7 @@ const SubCategoryManager = () => {
     );
 };
 
-// --- SubCategoryForm Component (Updated Mapping) ---
+// --- SubCategoryForm Component ---
 const SubCategoryForm = ({ onSuccess, onCancel, editMode, editId, existingData, parents, getFullUrl }) => {
     
     const [imgPreview, setImgPreview] = useState(null);
@@ -240,7 +242,6 @@ const SubCategoryForm = ({ onSuccess, onCancel, editMode, editId, existingData, 
     const [loading, setLoading] = useState(false);
     const [currentParentName, setCurrentParentName] = useState(''); 
 
-    // Matches Backend Controller Expected Keys
     const [formData, setFormData] = useState({
         category_id: '',
         name: '',
@@ -251,10 +252,10 @@ const SubCategoryForm = ({ onSuccess, onCancel, editMode, editId, existingData, 
         banner: null,
         sort_order: 0,
         isActive: true,
-        showOnHome: false,
-        freqSearch: false,  // Maps to is_frequently_searched
-        main20: false,      // Maps to is_main_20
-        isPremiumOnly: false // Maps to is_premium_only
+        // Removed showOnHome
+        freqSearch: false,
+        main20: false,      
+        isPremiumOnly: false 
     });
 
     useEffect(() => {
@@ -271,12 +272,11 @@ const SubCategoryForm = ({ onSuccess, onCancel, editMode, editId, existingData, 
                     image: null,
                     banner: null,
                     sort_order: item.sort_order || 0,
-                    // ✅ Map DB Columns to Frontend State
-                    isActive: item.is_active === 1, 
-                    showOnHome: item.show_on_home === 1,
-                    freqSearch: item.is_featured === 1, // DB: is_featured -> Front: freqSearch
-                    main20: item.is_top === 1,          // DB: is_top -> Front: main20
-                    isPremiumOnly: item.is_premium_only === 1 // DB: is_premium_only -> Front: isPremiumOnly
+                    isActive: item.is_active === 1,
+                    // Map correctly to DB columns
+                    freqSearch: item.is_featured === 1, 
+                    main20: item.is_top === 1,          
+                    isPremiumOnly: item.is_premium === 1 
                 });
                 
                 if (item.image) setImgPreview(getFullUrl(item.image));
@@ -284,6 +284,10 @@ const SubCategoryForm = ({ onSuccess, onCancel, editMode, editId, existingData, 
             }
         }
     }, [editMode, editId, existingData]);
+
+    const handleDescriptionChange = (content) => {
+        setFormData(prev => ({ ...prev, description: content }));
+    };
 
     const handleFileChange = (e, field) => {
         const file = e.target.files[0];
@@ -302,7 +306,6 @@ const SubCategoryForm = ({ onSuccess, onCancel, editMode, editId, existingData, 
         setLoading(true);
         const data = new FormData();
         
-        // Append all text fields
         data.append('category_id', formData.category_id);
         data.append('name', formData.name);
         data.append('subtitle', formData.subtitle);
@@ -310,22 +313,26 @@ const SubCategoryForm = ({ onSuccess, onCancel, editMode, editId, existingData, 
         data.append('slug', formData.slug);
         data.append('sort_order', formData.sort_order);
         
-        // ✅ Append Booleans Keys (Must match Controller)
         data.append('isActive', formData.isActive ? '1' : '0');
-        data.append('showOnHome', formData.showOnHome ? '1' : '0');
-        data.append('freqSearch', formData.freqSearch ? '1' : '0'); // Controller expects 'freqSearch'
-        data.append('main20', formData.main20 ? '1' : '0');         // Controller expects 'main20'
-        data.append('isPremiumOnly', formData.isPremiumOnly ? '1' : '0'); // Controller expects 'isPremiumOnly'
+        // Removed showOnHome
+        data.append('freqSearch', formData.freqSearch ? '1' : '0'); 
+        data.append('main20', formData.main20 ? '1' : '0');         
+        data.append('isPremiumOnly', formData.isPremiumOnly ? '1' : '0');
 
         if(formData.image) data.append('image', formData.image);
         if(formData.banner) data.append('banner', formData.banner);
 
         try {
-            if (editMode) await updateSubCategoryApi(editId, data);
-            else await addSubCategoryApi(data);
-            toast.success(editMode ? "Updated Successfully!" : "Created Successfully!");
+            if (editMode) {
+                await updateSubCategoryApi(editId, data);
+                toast.success("Updated Successfully!");
+            } else {
+                await addSubCategoryApi(data);
+                toast.success("Created Successfully!");
+            }
             onSuccess();
         } catch (error) { 
+            console.error("Submit Error:", error);
             toast.error(error.response?.data?.message || "Operation Failed"); 
         } 
         finally { setLoading(false); }
@@ -347,31 +354,38 @@ const SubCategoryForm = ({ onSuccess, onCancel, editMode, editId, existingData, 
                                 Current Parent: {currentParentName}
                             </div>
                         )}
-                        <select required className="w-full p-3 border rounded-xl bg-gray-50 outline-none" value={formData.category_id} onChange={(e)=>setFormData({...formData, category_id: e.target.value})}>
+                        <select required className="w-full p-3 border rounded-xl bg-gray-50 outline-none" value={formData.category_id} onChange={(e)=>setFormData(prev => ({...prev, category_id: e.target.value}))}>
                             <option value="">-- Select Parent --</option>
                             {parents.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
                         </select>
                     </div>
                     <div>
                         <label className="block text-sm font-bold mb-2">Name <span className="text-red-500">*</span></label>
-                        <input type="text" required className="w-full p-3 border rounded-xl" value={formData.name} onChange={(e)=>setFormData({...formData, name: e.target.value})} />
+                        <input type="text" required className="w-full p-3 border rounded-xl" value={formData.name} onChange={(e)=>setFormData(prev => ({...prev, name: e.target.value}))} />
                     </div>
                 </div>
 
                 <div className="grid md:grid-cols-2 gap-6">
                     <div>
                         <label className="block text-sm font-bold mb-2">Subtitle</label>
-                        <input type="text" className="w-full p-3 border rounded-xl" value={formData.subtitle} onChange={(e)=>setFormData({...formData, subtitle: e.target.value})} />
+                        <input type="text" className="w-full p-3 border rounded-xl" value={formData.subtitle} onChange={(e)=>setFormData(prev => ({...prev, subtitle: e.target.value}))} />
                     </div>
                     <div>
                         <label className="block text-sm font-bold mb-2">Slug</label>
-                        <input type="text" className="w-full p-3 border rounded-xl font-mono text-sm text-blue-600" value={formData.slug} onChange={(e)=>setFormData({...formData, slug: e.target.value})} />
+                        <input type="text" className="w-full p-3 border rounded-xl font-mono text-sm text-blue-600" value={formData.slug} onChange={(e)=>setFormData(prev => ({...prev, slug: e.target.value}))} />
                     </div>
                 </div>
 
+                {/* TIPTAP EDITOR */}
                 <div>
                     <label className="block text-sm font-bold mb-2">Description</label>
-                    <textarea className="w-full p-3 border rounded-xl h-24" value={formData.description} onChange={(e)=>setFormData({...formData, description: e.target.value})}></textarea>
+                    <div className="bg-white rounded-lg">
+                        <TiptapEditor 
+                            content={formData.description} 
+                            onChange={handleDescriptionChange} 
+                            placeholder="Enter sub-category description..." 
+                        />
+                    </div>
                 </div>
 
                 <div className="grid md:grid-cols-2 gap-6">
@@ -404,14 +418,13 @@ const SubCategoryForm = ({ onSuccess, onCancel, editMode, editId, existingData, 
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4 bg-gray-50 p-6 rounded-xl border items-center">
                     <div className="col-span-2 md:col-span-1">
                         <label className="text-xs font-bold text-gray-500">Sort Order</label>
-                        <input type="number" className="w-full p-2 border rounded mt-1" value={formData.sort_order} onChange={(e)=>setFormData({...formData, sort_order: e.target.value})} />
+                        <input type="number" className="w-full p-2 border rounded mt-1" value={formData.sort_order} onChange={(e)=>setFormData(prev => ({...prev, sort_order: e.target.value}))} />
                     </div>
-                    {/* ✅ Correctly Mapped Toggles */}
-                    <Toggle label="Active" checked={formData.isActive} onChange={(v)=>setFormData({...formData, isActive: v})} />
-                    <Toggle label="Show on Home" checked={formData.showOnHome} onChange={(v)=>setFormData({...formData, showOnHome: v})} />
-                    <Toggle label="Featured" checked={formData.freqSearch} onChange={(v)=>setFormData({...formData, freqSearch: v})} />
-                    <Toggle label="Top List" checked={formData.main20} onChange={(v)=>setFormData({...formData, main20: v})} />
-                    <Toggle label="Premium Only" checked={formData.isPremiumOnly} onChange={(v)=>setFormData({...formData, isPremiumOnly: v})} color="orange" />
+                    <Toggle label="Active" checked={formData.isActive} onChange={(v)=>setFormData(prev => ({...prev, isActive: v}))} />
+                    {/* Removed Show on Home Toggle */}
+                    <Toggle label="Featured" checked={formData.freqSearch} onChange={(v)=>setFormData(prev => ({...prev, freqSearch: v}))} />
+                    <Toggle label="Top List" checked={formData.main20} onChange={(v)=>setFormData(prev => ({...prev, main20: v}))} />
+                    <Toggle label="Premium Only" checked={formData.isPremiumOnly} onChange={(v)=>setFormData(prev => ({...prev, isPremiumOnly: v}))} color="orange" />
                 </div>
 
                 <div className="flex gap-4 pt-4 border-t">

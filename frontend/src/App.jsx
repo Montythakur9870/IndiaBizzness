@@ -16,6 +16,10 @@ import BannerManager from './Dashboard/Admin/pages/BannerManager/BannerManager';
 import Contact from './pages/FooterLinks/Contact';
 import WebsiteTrafficAnalytics from './Dashboard/Admin/pages/WebsiteTrafficAnalytics/WebsiteTrafficAnalytics';
 import ContactEnquiryManager from './Dashboard/Admin/pages/ContactEnquiryManager/ContactEnquiryManager';
+import BlogListing from './pages/Blog/BlogListing';
+import BlogDetails from './pages/Blog/BlogDetailPage';
+import BlogManager from './Dashboard/Admin/pages/Blog/BlogManager';
+import AdminMyProducts from './Dashboard/Admin/pages/Product/MyProductManager';
 
 // --- 1. LAZY LOADING ---
 const Layout = lazy(() => import('./Layout'));
@@ -42,7 +46,7 @@ const AdminLayout = lazy(() => import('./Dashboard/Admin/AdminLayout'));
 const AdminOverview = lazy(() => import('./Dashboard/Admin/pages/DashboardOverview')); 
 const SubCategoryManager = lazy(() => import('./Dashboard/Admin/pages/Category/SubCategoryManager'));
 const AdminProductManager = lazy(() => import('./Dashboard/Admin/pages/Product/ProductManager'));
-const UserManagement = lazy(() => import('./Dashboard/Admin/pages/UserManagement'));
+const UserManagement = lazy(() => import('./Dashboard/Admin/pages/UserManagerment/UserManagement'));
 const PlanManager = lazy(() => import('./Dashboard/Admin/pages/Membership/PlanManager'));
 const CityManager = lazy(() => import('./Dashboard/Admin/pages/HomeCityManager/CityManager'));
 const UsefulLinksManager = lazy(() => import('./Dashboard/Admin/pages/UsefulLinksManager/UsefulLinksManager'));
@@ -116,7 +120,8 @@ const router = createBrowserRouter([
       { path: "/product-details/:subCategorySlug/:slug", element: <ProductDetails /> },
       { path: "/faq", element: <FAQ /> },
       { path: "/user-guidance", element: <UserGuidance /> },
-      // { path: "/blog", element: <Blog /> },
+      { path: "/blogs", element: <BlogListing /> },
+      { path: "/blog/:slug", element: <BlogDetails/> },
       { path: "/contact-us", element: <Contact/> },
       { path: "/about-us", element: <AboutUs /> },
       { path: "/privacy-policy", element: <PrivacyPolicy /> },
@@ -128,6 +133,7 @@ const router = createBrowserRouter([
       { path: "/complaints", element: <Complaint />},
       { path: "/feedback", element: <Feedback />},
       { path: "/channel-partner", element: <ChannelPartnerForm />},
+      
       { path: "*", element: <NotFound /> } 
     ],
   },
@@ -190,8 +196,13 @@ const router = createBrowserRouter([
       { path: "analytics", element: < WebsiteTrafficAnalytics />},
       {path: "contact-inquiries", element: <ContactEnquiryManager />},
       { path: "channel-partners", element: <ChannelPartnerManager /> },
+      { path: "blogs", element: <BlogManager /> },
+      { path: "my-products", element: <AdminMyProducts /> }, 
+      { path: "add-product", element: <AddProduct /> },      
+      { path: "edit-product/:id", element: <AddProduct /> }, 
       { path: "approvals", element: <div>Product Approvals Table</div> },
       { path: "settings", element: <div>Site Settings</div> },
+
     ]
   }
 ]);

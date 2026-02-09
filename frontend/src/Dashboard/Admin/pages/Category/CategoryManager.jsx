@@ -5,14 +5,16 @@ import {
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 
-// ✅ FIXED IMPORTS
 import { 
   getCategories, 
-  addCategoryApi,      
-  updateCategoryApi,   
-  deleteCategoryApi,   
+  addCategoryApi,       
+  updateCategoryApi,    
+  deleteCategoryApi,    
   SERVER_URL 
 } from '../../../../service/api'; 
+
+// 🔥 Import Tiptap Editor
+import TiptapEditor from '../../../../pages/TextEditor/TiptapEditor'; 
 
 const CategoryManager = () => {
   const [activeTab, setActiveTab] = useState('list'); 
@@ -47,7 +49,7 @@ const CategoryManager = () => {
       const res = await getCategories(page, search, LIMIT); 
       
       if(res.data.success) {
-        // 🔥 FIX: Client Side Sorting (Priority first, then ID)
+        // 🔥 Client Side Sorting (Priority first, then ID)
         const sortedCategories = res.data.categories.sort((a, b) => {
             if (a.home_sort_index === b.home_sort_index) {
                 return b.id - a.id; // Newest first if priority is same
@@ -96,14 +98,13 @@ const CategoryManager = () => {
       setActiveTab('edit');
   };
 
-  // 🔥 FIX: Switch to list and Reset to Page 1 (To show new entry)
   const switchToList = () => {
       setActiveTab('list');
       setEditingId(null);
       if (page === 1) {
-          fetchCategories(); // Already on page 1, just refresh
+          fetchCategories(); 
       } else {
-          setPage(1); // Go to page 1 (useEffect will trigger fetch)
+          setPage(1); 
       }
   };
 
@@ -173,7 +174,7 @@ const CategoryManager = () => {
                                 <th className="px-6 py-4 font-semibold border-b">Assets</th>
                                 <th className="px-6 py-4 font-semibold border-b">Info</th>
                                 <th className="px-6 py-4 font-semibold border-b">Type</th>
-                                <th className="px-6 py-4 font-semibold border-b">Index</th> {/* New Column */}
+                                <th className="px-6 py-4 font-semibold border-b">Index</th> 
                                 <th className="px-6 py-4 font-semibold border-b">Status</th>
                                 <th className="px-6 py-4 font-semibold border-b">Home?</th>
                                 <th className="px-6 py-4 font-semibold border-b text-center">Actions</th>
@@ -187,56 +188,56 @@ const CategoryManager = () => {
                             ) : (
                                 categories.map((cat) => (
                                     <tr key={cat.id} className="hover:bg-blue-50/30 transition-colors">
-                                        <td className="px-6 py-4">
-                                            <div className="flex gap-2">
-                                                {/* Image */}
-                                                <div className="w-10 h-10 rounded bg-gray-100 border overflow-hidden flex items-center justify-center">
-                                                    {cat.image ? (
-                                                        <img src={getFullUrl(cat.image)} className="w-full h-full object-cover" onError={(e)=>{e.target.src='https://via.placeholder.com/50'}} alt="cat-icon"/>
-                                                    ) : (
-                                                        <ImageIcon size={16} className="text-gray-300"/>
-                                                    )}
+                                            <td className="px-6 py-4">
+                                                <div className="flex gap-2">
+                                                    {/* Image */}
+                                                    <div className="w-10 h-10 rounded bg-gray-100 border overflow-hidden flex items-center justify-center">
+                                                        {cat.image ? (
+                                                            <img src={getFullUrl(cat.image)} className="w-full h-full object-cover" onError={(e)=>{e.target.src='https://via.placeholder.com/50'}} alt="cat-icon"/>
+                                                        ) : (
+                                                            <ImageIcon size={16} className="text-gray-300"/>
+                                                        )}
+                                                    </div>
+                                                    {/* Icon */}
+                                                    <div className="w-10 h-10 rounded bg-gray-100 border overflow-hidden flex items-center justify-center">
+                                                        {cat.icon ? (
+                                                            <img src={getFullUrl(cat.icon)} className="w-full h-full object-cover" onError={(e)=>{e.target.src='https://via.placeholder.com/50'}} alt="cat-icon"/>
+                                                        ) : (
+                                                            <ImagePlus size={16} className="text-gray-300"/>
+                                                        )}
+                                                    </div>
                                                 </div>
-                                                {/* Icon */}
-                                                <div className="w-10 h-10 rounded bg-gray-100 border overflow-hidden flex items-center justify-center">
-                                                    {cat.icon ? (
-                                                        <img src={getFullUrl(cat.icon)} className="w-full h-full object-cover" onError={(e)=>{e.target.src='https://via.placeholder.com/50'}} alt="cat-icon"/>
-                                                    ) : (
-                                                        <ImagePlus size={16} className="text-gray-300"/>
-                                                    )}
+                                            </td>
+                                            <td className="px-6 py-4">
+                                                <div className="font-bold text-gray-800 text-sm">{cat.name}</div>
+                                                <div className="text-xs text-blue-500 flex items-center gap-1 mt-0.5"><Link size={10}/> {cat.slug}</div>
+                                            </td>
+                                            <td className="px-6 py-4">
+                                                <span className={`px-2 py-1 rounded text-[10px] font-bold uppercase border ${cat.type === 'service' ? 'bg-purple-50 text-purple-600 border-purple-100' : 'bg-orange-50 text-orange-600 border-orange-100'}`}>
+                                                    {cat.type || 'product'}
+                                                </span>
+                                            </td>
+                                            <td className="px-6 py-4">
+                                                <span className="text-xs font-bold text-gray-600 bg-gray-100 px-2 py-1 rounded border border-gray-200">
+                                                    #{cat.home_sort_index || 999}
+                                                </span>
+                                            </td>
+                                            <td className="px-6 py-4">
+                                                {cat.is_active === 1 ? (
+                                                    <span className="flex items-center gap-1 text-xs font-bold text-green-600 bg-green-50 px-2 py-1 rounded-full w-fit"><CheckCircle size={12}/> Active</span>
+                                                ) : (
+                                                    <span className="flex items-center gap-1 text-xs font-bold text-red-600 bg-red-50 px-2 py-1 rounded-full w-fit"><XCircle size={12}/> Inactive</span>
+                                                )}
+                                            </td>
+                                            <td className="px-6 py-4">
+                                                {cat.show_on_home === 1 ? <span className="text-xs font-bold text-blue-600">Yes</span> : <span className="text-xs text-gray-400">No</span>}
+                                            </td>
+                                            <td className="px-6 py-4 text-center">
+                                                <div className="flex items-center justify-center gap-2">
+                                                    <button onClick={() => handleEdit(cat)} className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg"><Edit size={16} /></button>
+                                                    <button onClick={() => handleDelete(cat.id)} className="p-2 text-red-500 hover:bg-red-50 rounded-lg"><Trash2 size={16} /></button>
                                                 </div>
-                                            </div>
-                                        </td>
-                                        <td className="px-6 py-4">
-                                            <div className="font-bold text-gray-800 text-sm">{cat.name}</div>
-                                            <div className="text-xs text-blue-500 flex items-center gap-1 mt-0.5"><Link size={10}/> {cat.slug}</div>
-                                        </td>
-                                        <td className="px-6 py-4">
-                                            <span className={`px-2 py-1 rounded text-[10px] font-bold uppercase border ${cat.type === 'service' ? 'bg-purple-50 text-purple-600 border-purple-100' : 'bg-orange-50 text-orange-600 border-orange-100'}`}>
-                                                {cat.type || 'product'}
-                                            </span>
-                                        </td>
-                                        <td className="px-6 py-4">
-                                            <span className="text-xs font-bold text-gray-600 bg-gray-100 px-2 py-1 rounded border border-gray-200">
-                                                #{cat.home_sort_index || 999}
-                                            </span>
-                                        </td>
-                                        <td className="px-6 py-4">
-                                            {cat.is_active === 1 ? (
-                                                <span className="flex items-center gap-1 text-xs font-bold text-green-600 bg-green-50 px-2 py-1 rounded-full w-fit"><CheckCircle size={12}/> Active</span>
-                                            ) : (
-                                                <span className="flex items-center gap-1 text-xs font-bold text-red-600 bg-red-50 px-2 py-1 rounded-full w-fit"><XCircle size={12}/> Inactive</span>
-                                            )}
-                                        </td>
-                                        <td className="px-6 py-4">
-                                            {cat.show_on_home === 1 ? <span className="text-xs font-bold text-blue-600">Yes</span> : <span className="text-xs text-gray-400">No</span>}
-                                        </td>
-                                        <td className="px-6 py-4 text-center">
-                                            <div className="flex items-center justify-center gap-2">
-                                                <button onClick={() => handleEdit(cat)} className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg"><Edit size={16} /></button>
-                                                <button onClick={() => handleDelete(cat.id)} className="p-2 text-red-500 hover:bg-red-50 rounded-lg"><Trash2 size={16} /></button>
-                                            </div>
-                                        </td>
+                                            </td>
                                     </tr>
                                 ))
                             )}
@@ -324,6 +325,11 @@ const CategoryForm = ({ onSuccess, onCancel, editMode, editId, existingCategorie
             }
         }
     }, [editMode, editId, existingCategories]);
+
+    // 🔥 Handle Rich Text Editor Content
+    const handleDescriptionChange = (content) => {
+        setFormData(prev => ({ ...prev, description: content }));
+    };
 
     const handleFileChange = (e, field) => {
         const file = e.target.files[0];
@@ -425,9 +431,16 @@ const CategoryForm = ({ onSuccess, onCancel, editMode, editId, existingCategorie
                     </select>
                 </div>
 
+                {/* 🔥 TIPTAP EDITOR FOR DESCRIPTION */}
                 <div>
                     <label className="block text-sm font-bold mb-2">Description</label>
-                    <textarea value={formData.description} onChange={(e)=>setFormData({...formData, description: e.target.value})} className="w-full p-3 border rounded-xl h-24" placeholder="Enter description..."></textarea>
+                    <div className="bg-white rounded-lg">
+                        <TiptapEditor 
+                            content={formData.description} 
+                            onChange={handleDescriptionChange} 
+                            placeholder="Enter category description..." 
+                        />
+                    </div>
                 </div>
 
                 {/* Toggles & Sort Index */}

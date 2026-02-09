@@ -20,7 +20,8 @@ const channelPartnerRoutes = require('./routes/channelPartnerRoutes');
 const requirementRoutes = require('./routes/requirementRoutes');
 const feedbackRoutes = require('./routes/feedbackRoutes');
 const bannerRoutes = require('./routes/bannerRoutes');
-const enquiryRoutes = require('./routes/enquiryRoutes'); // ✅ Contact Form Route
+const enquiryRoutes = require('./routes/enquiryRoutes'); 
+const blogRoutes = require('./routes/blogRoutes');
 
 const app = express();
 
@@ -61,7 +62,8 @@ app.use('/api/channel-partners', channelPartnerRoutes);
 app.use('/api/requirements', requirementRoutes);
 app.use('/api/feedbacks', feedbackRoutes);
 app.use('/api/banners', bannerRoutes);
-app.use('/api/contact', enquiryRoutes); // ✅ Mounted correctly
+app.use('/api/contact', enquiryRoutes); 
+app.use('/api/blogs', blogRoutes);
 
 // Test Route
 app.get('/', (req, res) => {

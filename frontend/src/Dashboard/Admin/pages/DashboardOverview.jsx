@@ -4,7 +4,7 @@ import {
   Users, ShoppingBag, MessageCircle, ShieldCheck, 
   Handshake, ChevronRight, Activity, 
   Layers, GitBranch, Star, MessageSquareWarning, 
-  Image as ImageIcon, Mail, BarChart3, Plus, Bell, Clock 
+  Image as ImageIcon, Mail, BarChart3, Plus, Bell, Clock ,Newspaper
 } from 'lucide-react';
 
 import { 
@@ -20,7 +20,8 @@ import {
   FeedbackService, 
   ComplaintService,
   EnquiryService,
-  trackWebsiteVisit 
+  trackWebsiteVisit,
+  BlogService,
 } from '../../../service/api'; 
 
 let hasTrackedThisSession = false;
@@ -33,8 +34,8 @@ const AdminOverview = () => {
     products: 0, users: 0, enquiries: 0, plans: 0, 
     partners: 0, categories: 0, subCategories: 0, 
     feedback: 0, complaints: 0, banners: 0,
-    contactInquiries: 0,
-    websiteVisits: 0
+    contactInquiries: 0, channelPartner: 0,
+    websiteVisits: 0, blogs: 0
   });
 
   const [recentActivity, setRecentActivity] = useState([]);
@@ -61,7 +62,7 @@ const AdminOverview = () => {
 
       const [
         usersRes, productsRes, leadsRes, plansRes, 
-        partnersRes, catRes, subRes, feedRes, compRes, bannerRes, contactRes
+        partnersRes, catRes, subRes, feedRes, compRes, bannerRes, contactRes, blogRes
       ] = await Promise.all([
         safeFetch(getAllUsersApi(1, '', '')),
         safeFetch(getAllProductsAdminApi(1, 1)),
@@ -73,22 +74,30 @@ const AdminOverview = () => {
         safeFetch(FeedbackService.getAll({})),
         safeFetch(ComplaintService.getAll({})),
         safeFetch(getBannersApi()),
-        safeFetch(EnquiryService.getAllContacts())
+        safeFetch(EnquiryService.getAllContacts()),
+        safeFetch(BlogService.getAll())
       ]);
 
-      setCounts({
+  setCounts({
         users: usersRes?.pagination?.totalItems || usersRes?.total || 0,
         products: productsRes?.total || productsRes?.pagination?.totalProducts || 0,
         enquiries: leadsRes?.total || leadsRes?.leads?.length || 0,
         plans: plansRes?.plans?.length || 0,
-        partners: partnersRes?.partners?.length || 0,
+        
+        // ✅ FIX 1: Check multiple property names (partners, channelPartners, or data)
+        partners: partnersRes?.partners?.length || partnersRes?.channelPartners?.length || partnersRes?.data?.length || 0,
+        
         categories: catRes?.pagination?.totalRecords || catRes?.total || 0,
         subCategories: subRes?.pagination?.totalRecords || subRes?.total || 0,
         feedback: feedRes?.data?.length || 0,
         complaints: compRes?.data?.length || 0,
         banners: bannerRes?.banners?.length || 0,
+        blogs: blogRes?.blogs?.length || 0,
         contactInquiries: contactRes?.data?.length || 0,
-        websiteVisits: statsRes?.totalVisits || 0 
+        websiteVisits: statsRes?.totalVisits || 0,
+
+        // ✅ FIX 2: Isko bhi update karein ya remove kar dein (kyunki aap UI me 'partners' use kar rahe hain)
+        channelPartner: partnersRes?.partners?.length || partnersRes?.channelPartners?.length || 0
       });
 
       // Mocking Recent Activity from Users & Enquiries for display
@@ -120,10 +129,11 @@ const AdminOverview = () => {
     { title: 'Sub-Cats', count: counts.subCategories, path: '/admin/subcategories', icon: GitBranch, color: 'text-teal-600', bg: 'bg-teal-50', border: 'border-teal-100' },
     { title: 'Feedback', count: counts.feedback, path: '/admin/footer-links', icon: Star, color: 'text-yellow-600', bg: 'bg-yellow-50', border: 'border-yellow-100' },
     { title: 'Complaints', count: counts.complaints, path: '/admin/footer-links', icon: MessageSquareWarning, color: 'text-red-600', bg: 'bg-red-50', border: 'border-red-100' },
+    { title: 'Blogs', count: counts.blogs, path: '/admin/blogs', icon: Newspaper, color: 'text-green-600', bg: 'bg-green-50', border: 'border-green-100' },
   ];
 
   const quickActions = [
-      { label: 'Add Product', path: '/admin/products/add', icon: Plus, color: 'bg-blue-600' },
+      { label: 'Add Product', path: '/admin/add-product', icon: Plus, color: 'bg-blue-600' },
       { label: 'Add Banner', path: '/admin/banners', icon: ImageIcon, color: 'bg-rose-600' },
       { label: 'Check Leads', path: '/admin/leads', icon: MessageCircle, color: 'bg-orange-500' },
   ];

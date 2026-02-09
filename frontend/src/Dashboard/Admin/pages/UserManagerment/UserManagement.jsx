@@ -3,7 +3,7 @@ import { Search, RefreshCcw, Trash2, Edit, ChevronLeft, ChevronRight, CheckCircl
 import { toast } from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
 // ✅ Import getAllPlansAdminApi to fetch dynamic plans
-import { getAllUsersApi, deleteUserApi, updateUserApi, impersonateUserApi, getAllPlansAdminApi } from '../../../service/api';
+import { getAllUsersApi, deleteUserApi, updateUserApi, impersonateUserApi, getAllPlansAdminApi } from '../../../../service/api';
 
 const UserManagement = () => {
   const navigate = useNavigate();

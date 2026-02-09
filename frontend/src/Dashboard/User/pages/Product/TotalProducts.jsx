@@ -22,7 +22,7 @@ const ProductList = () => {
   // Helper: Get Full Image URL
   const getImageUrl = (path) => {
       if (!path) return "https://via.placeholder.com/100?text=No+Image";
-      return path.startsWith('http') ? path : `${SERVER_URL}/${path.replace(/\\/g, '/')}`;
+      return path.startsWith('http') ? path : `${SERVER_URL}/uploads/${path.replace(/\\/g, '/')}`;
   };
 
   // --- Fetch Data ---

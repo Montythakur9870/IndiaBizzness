@@ -13,7 +13,7 @@ dist-ssr
 *.local
 uploads/product
 uploads/categoryimages
-
+uploads/blogimages
 
 # Editor directories and files
 .vscode/*

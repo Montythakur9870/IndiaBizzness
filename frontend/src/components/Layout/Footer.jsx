@@ -192,7 +192,7 @@ const Footer = () => {
           <div>
             <h4 className="text-white font-bold text-lg mb-6 uppercase tracking-wider border-b-2 border-[#ff6a00] inline-block pb-1">Quick Links</h4>
             <ul className="space-y-3 text-sm">
-              {['Home', 'About Us', 'Blog', 'Contact Us', 'User Guidance', 'FAQ'].map((item) => (
+              {['Home', 'About Us', 'Blogs', 'Contact Us', 'User Guidance', 'FAQ'].map((item) => (
                 <li key={item}>
                   <Link 
                     to={getPath(item)} 

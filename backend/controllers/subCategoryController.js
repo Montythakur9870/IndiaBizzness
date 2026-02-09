@@ -13,7 +13,6 @@ const deleteLocalFile = (relativePath) => {
     }
 };
 
-// Slug Generator
 const generateSlug = (text) => 
     text.toString().toLowerCase()
         .replace(/\s+/g, '-')
@@ -24,7 +23,6 @@ const generateSlug = (text) =>
 
 const toBoolInt = (val) => (val === 'true' || val === '1' || val === true || val === 1 ? 1 : 0);
 
-// --- 1. GET ALL ---
 exports.getAllSubCategories = async (req, res) => {
     try {
         let { page, search, categoryId, limit } = req.query;
@@ -48,7 +46,6 @@ exports.getAllSubCategories = async (req, res) => {
     }
 };
 
-// --- 2. GET BY ID ---
 exports.getSubCategoryById = async (req, res) => {
     try {
         const item = await SubCategory.getById(req.params.id);
@@ -59,7 +56,6 @@ exports.getSubCategoryById = async (req, res) => {
     }
 };
 
-// --- 3. GET BY SLUG ---
 exports.getSubCategoryBySlug = async (req, res) => {
     try {
         const subCategory = await SubCategory.getBySlug(req.params.slug);
@@ -73,9 +69,10 @@ exports.getSubCategoryBySlug = async (req, res) => {
 // --- 4. CREATE ---
 exports.createSubCategory = async (req, res) => {
     try {
+        // 🔥 REMOVED showOnHome
         const { 
             category_id, name, subtitle, description, slug, 
-            sort_order, isActive, showOnHome, freqSearch, main20, isPremiumOnly 
+            sort_order, isActive, freqSearch, main20, isPremiumOnly 
         } = req.body;
         
         let imagePath = req.files?.['image']?.[0]?.path.replace(/\\/g, '/') || null;
@@ -92,7 +89,7 @@ exports.createSubCategory = async (req, res) => {
             banner: bannerPath,
             sort_order: Number(sort_order) || 0,
             is_active: toBoolInt(isActive),
-            show_on_home: toBoolInt(showOnHome),
+            // show_on_home removed
             is_featured: toBoolInt(freqSearch),
             is_top: toBoolInt(main20),
             is_premium: toBoolInt(isPremiumOnly)
@@ -100,7 +97,8 @@ exports.createSubCategory = async (req, res) => {
 
         res.status(201).json({ success: true, message: "SubCategory Created" });
     } catch (error) {
-        res.status(500).json({ success: false, error: error.message });
+        console.error("Create SC Error:", error);
+        res.status(500).json({ success: false, message: error.message, error: error.message });
     }
 };
 
@@ -110,7 +108,7 @@ exports.updateSubCategory = async (req, res) => {
         const { id } = req.params;
         const { 
             category_id, name, subtitle, description, slug, 
-            sort_order, isActive, showOnHome, freqSearch, main20, isPremiumOnly 
+            sort_order, isActive, freqSearch, main20, isPremiumOnly 
         } = req.body;
 
         const oldItem = await SubCategory.getById(id);
@@ -140,7 +138,7 @@ exports.updateSubCategory = async (req, res) => {
             banner: bannerPath,
             sort_order: sort_order !== undefined ? Number(sort_order) : oldItem.sort_order,
             is_active: isActive !== undefined ? toBoolInt(isActive) : oldItem.is_active,
-            show_on_home: showOnHome !== undefined ? toBoolInt(showOnHome) : oldItem.show_on_home,
+            // show_on_home removed
             is_featured: freqSearch !== undefined ? toBoolInt(freqSearch) : oldItem.is_featured,
             is_top: main20 !== undefined ? toBoolInt(main20) : oldItem.is_top,
             is_premium: isPremiumOnly !== undefined ? toBoolInt(isPremiumOnly) : oldItem.is_premium
@@ -153,7 +151,6 @@ exports.updateSubCategory = async (req, res) => {
     }
 };
 
-// --- 6. DELETE ---
 exports.deleteSubCategory = async (req, res) => {
     try {
         const item = await SubCategory.getById(req.params.id);
